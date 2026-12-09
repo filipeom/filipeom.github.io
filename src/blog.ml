@@ -38,10 +38,52 @@ let create_assets ~dir () =
     Logs.warn (fun m ->
       m "Could not determine base directory for asset: %a" Path.pp dir )
 
-let process_markdown file =
+(* Highlight [code] with pygmentize at build time. Returns [None] if the
+   language is unknown or pygmentize is unavailable, so the block stays plain. *)
+let pygmentize ~proc_mgr ~lang code =
+  match
+    Eio.Process.parse_out proc_mgr Eio.Buf_read.take_all
+      ~stdin:(Eio.Flow.string_source code)
+      [ "pygmentize"; "-l"; lang; "-f"; "html"; "-O"; "cssclass=highlight" ]
+  with
+  | html -> Some html
+  | exception Eio.Io (err, _) ->
+    Logs.warn (fun m ->
+      m "pygmentize failed for language %S: %a" lang Eio.Exn.pp_err err );
+    None
+
+let highlighter ~proc_mgr =
+  let open Cmarkit in
+  let block _mapper = function
+    | Block.Code_block (cb, meta) -> (
+      let lang =
+        Option.bind (Block.Code_block.info_string cb) (fun (info, _) ->
+          Block.Code_block.language_of_info_string info )
+      in
+      match lang with
+      | None -> Mapper.default
+      | Some (lang, _) -> (
+        let code =
+          Block.Code_block.code cb
+          |> List.map Block_line.to_string
+          |> String.concat "\n"
+        in
+        match pygmentize ~proc_mgr ~lang code with
+        | None -> Mapper.default
+        | Some html ->
+          Mapper.ret (Block.Html_block (Block_line.list_of_string html, meta)) )
+      )
+    | _ -> Mapper.default
+  in
+  Mapper.make ~block ()
+
+let process_markdown ~proc_mgr file =
   let lines = Path.load file |> String.split_on_char '\n' in
   let meta, content = Meta.parse lines in
-  let doc = Cmarkit.Doc.of_string content in
+  let doc =
+    Cmarkit.Doc.of_string content
+    |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
+  in
   let html_content = Cmarkit_html.of_doc ~safe:false doc in
   let page_data =
     Page.of_yaml meta
@@ -67,7 +109,7 @@ let render_document ~dir config content page_data =
   let template_file = Source.template ~dir "document.html" in
   Jingoo.Jg_template.from_string ~models @@ Path.load template_file
 
-let create_page ~dir ?target_dir (config : Config.t) file =
+let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
   let target_dir =
     match target_dir with
     | None -> Target.site ~dir
@@ -75,26 +117,26 @@ let create_page ~dir ?target_dir (config : Config.t) file =
   in
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
-  let page_data, html_content = process_markdown file in
+  let page_data, html_content = process_markdown ~proc_mgr file in
   let content = render_content ~dir page_data html_content in
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`If_missing 0o644) target_file document;
   (page_data, target_file)
 
-let create_pages ~dir config () =
+let create_pages ~dir ~proc_mgr config () =
   Path.iter Path.(dir / "pages") @@ fun path ->
   let _, basename = Path.split path |> Option.get in
   if Path.is_file path && Filename.check_suffix basename "md" then
-    ignore (create_page ~dir config path)
+    ignore (create_page ~dir ~proc_mgr config path)
 
-let create_posts ~dir ~target_dir config =
+let create_posts ~dir ~proc_mgr ~target_dir config =
   let posts = ref [] in
   Path.iter
     Path.(dir / "blog" / "posts")
     (fun path ->
       let _, basename = Path.split path |> Option.get in
       if Path.is_file path && Filename.check_suffix basename "md" then
-        let post = create_page ~dir ~target_dir config path in
+        let post = create_page ~dir ~proc_mgr ~target_dir config path in
         posts := post :: !posts );
   (* Sort most recent first *)
   List.sort
@@ -108,10 +150,10 @@ let create_posts ~dir ~target_dir config =
       | _ -> assert false )
     !posts
 
-let create_blog_index ~dir ~target_dir config posts =
+let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
   let blog_index = Path.(dir / "blog" / "index.md") in
   let target_file = Source.as_html target_dir blog_index in
-  let page_data, html_content = process_markdown blog_index in
+  let page_data, html_content = process_markdown ~proc_mgr blog_index in
   let models =
     let open Jingoo_build.Types in
     List.map
@@ -130,11 +172,11 @@ let create_blog_index ~dir ~target_dir config posts =
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`If_missing 0o644) target_file document
 
-let create_blog ~dir config () =
+let create_blog ~dir ~proc_mgr config () =
   let target_dir = Path.(Target.site ~dir / "blog") in
   Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
-  let posts = create_posts ~dir ~target_dir config in
-  create_blog_index ~dir ~target_dir config posts
+  let posts = create_posts ~dir ~proc_mgr ~target_dir config in
+  create_blog_index ~dir ~proc_mgr ~target_dir config posts
 
 let init () =
   Logs.set_reporter (Logs_fmt.reporter ());
@@ -145,7 +187,11 @@ let build () =
   Eio_main.run @@ fun env ->
   init ();
   let dir = Eio.Stdenv.cwd env in
+  let proc_mgr = Eio.Stdenv.process_mgr env in
   let+ config = Config.from_file (Source.config ~dir) in
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   Eio.Fiber.all
-    [ create_assets ~dir; create_pages ~dir config; create_blog ~dir config ]
+    [ create_assets ~dir
+    ; create_pages ~dir ~proc_mgr config
+    ; create_blog ~dir ~proc_mgr config
+    ]
