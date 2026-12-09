@@ -1,8 +1,11 @@
+<hr>
 <footer>
-    <div class="footer-content">
-        <p>&copy; 2025 Filipe Marques. All rights reserved.</p>
-        <p class="made-with">
-            See the <a href="https://github.com/filipeom/filipeom.github.io" target="_blank">source code on GitHub</a>.
-        </p>
-    </div>
+<p>
+{%- if author.email %}<a href="mailto:{{ author.email }}">email</a>{% endif -%}
+{%- if author.orcid %} · <a href="https://orcid.org/{{ author.orcid }}">ORCID</a>{% endif -%}
+{%- if author.scholar %} · <a href="https://scholar.google.com/citations?user={{ author.scholar }}">Scholar</a>{% endif -%}
+{%- if author.github %} · <a href="https://github.com/{{ author.github }}">GitHub</a>{% endif -%}
+{%- if author.linkedin %} · <a href="https://www.linkedin.com/in/{{ author.linkedin }}">LinkedIn</a>{% endif -%}
+</p>
+<p><small><a href="https://github.com/filipeom/filipeom.github.io">Source</a></small></p>
 </footer>

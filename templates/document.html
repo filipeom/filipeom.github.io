@@ -1,74 +1,40 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="x-ua-compatible" content="ie=edge" />
-    <!-- Display title -->
-    <title>{{ page_title }}</title>
-    <!-- favicon -->
-    <link rel="icon" type="image/x-icon" href="/img/favicon.ico" />
-    <meta name="description" content="{{ description }}">
-    <meta name="author" content="Filipe Marques">
-
-    <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ description }}">
-    <meta property="og:type" content="website">
-
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- We use Google font to load the typography, which is a bit sad,
-         but it avoids making the repo code too long for an example. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300..700&family=Inter:wght@300..700&family=Lora:wght@400..700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
-    integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A=="
-    crossorigin="anonymous"
-    referrerpolicy="no-referrer"
-    />
-    <!-- Specific CSS stylesheets -->
-    <link rel="stylesheet" href="/css/reset.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-    <link rel="stylesheet" href="/css/style.css" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org/",
-        "@type": "Person",
-        "name": "Filipe Marques",
-        "jobTitle": "PhD Student",
-        "affiliation": {
-          "@type": "Organization",
-          "name": "INESC-ID / Instituto Superior Técnico"
-        },
-        "url": "https://www.filipeom.dev",
-        "sameAs": [
-          "https://github.com/{{ author.github }}",
-          "https://orcid.org/{{ author.orcid }}",
-          "https://www.linkedin.com/in/{{ author.linkedin }}"
-        ]
-      }
-    </script>
-  </head>
-  <body>
-    <div class="layout">
-      <!-- Header -->
-      {% include "includes/header.html" %}
-
-      <!-- Content -->
-      <main>
-        {%- autoescape false -%} {{ content }} {%- endautoescape -%}
-      </main>
-
-      <!-- Footer -->
-      {% include "includes/footer.html" %}
-    </div>
-    {% if layout == "post" %}
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-    <script>hljs.highlightAll();</script>
-    {% endif %}
-    <script src="/js/main.js"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }}</title>
+<link rel="icon" type="image/x-icon" href="/img/favicon.ico">
+<meta name="description" content="{{ description }}">
+<meta name="author" content="Filipe Marques">
+<meta property="og:title" content="{{ page_title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/css/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org/",
+  "@type": "Person",
+  "name": "Filipe Marques",
+  "jobTitle": "PhD Student",
+  "affiliation": {
+    "@type": "Organization",
+    "name": "INESC-ID / Instituto Superior Técnico"
+  },
+  "url": "https://www.filipeom.dev",
+  "sameAs": [
+    "https://github.com/{{ author.github }}",
+    "https://orcid.org/{{ author.orcid }}",
+    "https://www.linkedin.com/in/{{ author.linkedin }}"
+  ]
+}
+</script>
+</head>
+<body>
+{% include "includes/header.html" %}
+<main>
+{%- autoescape false -%} {{ content }} {%- endautoescape -%}
+</main>
+{% include "includes/footer.html" %}
+</body>
 </html>
