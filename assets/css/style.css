@@ -6,6 +6,11 @@ body {
   line-height: 1.5;
 }
 
+/* Visited links stay the same blue as unvisited ones. */
+a:visited { color: #0000ee; }
+/* Must come after :visited, or visited links would lose the red when pressed. */
+a:active { color: ActiveText; }
+
 img { max-width: 100%; height: auto; }
 
 .profile-picture {
