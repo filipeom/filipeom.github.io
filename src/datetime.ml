@@ -11,6 +11,10 @@ let of_string s =
 
 let pp fmt x = (Ptime.pp_human ()) fmt x
 
+let pp_date fmt x =
+  let year, month, day = Ptime.to_date x in
+  Fmt.pf fmt "%04d-%02d-%02d" year month day
+
 let of_yaml yaml =
   (* Logs.debug (fun m -> m "Parsing date: %a" Yaml.pp yaml); *)
   match yaml with
