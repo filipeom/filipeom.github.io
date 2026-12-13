@@ -10,6 +10,7 @@ bug-reports: "https://github.com/filipeom/blogger/issues"
 depends: [
   "dune" {>= "3.20"}
   "ocaml" {>= "5.4.0"}
+  "bib"
   "eio"
   "eio_main"
   "bos"
@@ -40,3 +41,6 @@ build: [
 ]
 dev-repo: "git+https://github.com/filipeom/blogger.git"
 x-maintenance-intent: ["(latest)"]
+pin-depends: [
+  [ "bib.dev" "git+https://github.com/patricoferris/ocaml-bibtex.git" ]
+]

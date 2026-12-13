@@ -19,6 +19,7 @@
   dune
   (ocaml
    (>= "5.4.0"))
+  bib
   eio
   eio_main
   bos

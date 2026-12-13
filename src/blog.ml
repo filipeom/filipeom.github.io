@@ -9,6 +9,8 @@ module Source = struct
 
   let templates ~dir = Path.(dir / "templates")
 
+  let data ~dir = Path.(dir / "data")
+
   let config ~dir = Path.(dir / "_config.yaml")
 
   let template ~dir path = Path.(templates ~dir / path)
@@ -111,6 +113,27 @@ let render_document ~dir config content page_data =
   let template_file = Source.template ~dir "document.html" in
   Jingoo.Jg_template.from_string ~models @@ Path.load template_file
 
+(** Render the bibliography into the body of a [layout: publications] page. *)
+let inject_publications ~dir (config : Config.t) html_content =
+  let bib_file = Path.(Source.data ~dir / "papers.bib") in
+  match Path.load bib_file with
+  | exception exn ->
+    Logs.err (fun m ->
+      m "could not read bibliography %a: %s" Path.pp bib_file
+        (Printexc.to_string exn) );
+    html_content
+  | content -> (
+    match Publication.of_string content with
+    | Error msg ->
+      Logs.err (fun m ->
+        m "could not parse bibliography %a: %s" Path.pp bib_file msg );
+      html_content
+    | Ok pubs ->
+      let author_name = Option.value config.author.name ~default:"" in
+      let base_url = Config.normalize_base (Config.base_url config) in
+      let models = Publication.models ~author_name ~base_url pubs in
+      Jingoo.Jg_template.from_string ~models html_content )
+
 let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
   let target_dir =
     match target_dir with
@@ -120,6 +143,11 @@ let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   let page_data, html_content = process_markdown ~proc_mgr file in
+  let html_content =
+    match page_data with
+    | Page.Publications _ -> inject_publications ~dir config html_content
+    | _ -> html_content
+  in
   let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document;

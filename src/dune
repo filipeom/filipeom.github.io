@@ -2,6 +2,7 @@
  (public_name blogger)
  (name main)
  (libraries
+  bib
   bos
   cmdliner
   cmarkit

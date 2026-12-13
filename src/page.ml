@@ -49,10 +49,26 @@ module Post = struct
       ]
 end
 
+module Publications = struct
+  type t =
+    { page_title : string option
+    ; description : string option
+    }
+  [@@deriving make, show, yaml ~skip_unknown]
+
+  let models page =
+    Jingoo_build.Types.
+      [ ("layout", string "publications")
+      ; ("page_title", option string page.page_title)
+      ; ("description", option string page.description)
+      ]
+end
+
 type t =
   | Base of Base.t
   | Index of Index.t
   | Post of Post.t
+  | Publications of Publications.t
 [@@deriving show]
 
 let of_yaml yaml =
@@ -69,10 +85,13 @@ let of_yaml yaml =
   | Some (`String "post") ->
     let+ page = Post.of_yaml yaml in
     Post page
+  | Some (`String "publications") ->
+    let+ page = Publications.of_yaml yaml in
+    Publications page
   | Some unknown -> Error (`Msg (Fmt.str "unknown layout: %a" Yaml.pp unknown))
 
 let get_template = function
-  | Base _ | Post _ -> "base.html"
+  | Base _ | Post _ | Publications _ -> "base.html"
   | Index _ -> "index.html"
 
 let models page =
@@ -80,3 +99,4 @@ let models page =
   | Base page -> Base.models page
   | Index page -> Index.models page
   | Post page -> Post.models page
+  | Publications page -> Publications.models page
