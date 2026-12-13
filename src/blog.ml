@@ -38,7 +38,7 @@ let create_assets ~dir () =
     Path.copy_directory ~into:new_dir curr_dir
   | None ->
     Logs.warn (fun m ->
-      m "Could not determine base directory for asset: %a" Path.pp dir )
+      m "Could not determine base directory for asset: %a" Path.pp curr_dir )
 
 (* Highlight [code] with pygmentize at build time. Returns [None] if the
    language is unknown or pygmentize is unavailable, so the block stays plain. *)
@@ -159,25 +159,33 @@ let create_pages ~dir ~proc_mgr config () =
   if Path.is_file path && Filename.check_suffix basename "md" then
     ignore (create_page ~dir ~proc_mgr config path)
 
+let post_date = function Page.Post p -> p.date | _ -> None
+
 let create_posts ~dir ~proc_mgr ~target_dir config =
   let posts = ref [] in
   Path.iter
     Path.(dir / "blog" / "posts")
     (fun path ->
       let _, basename = Path.split path |> Option.get in
-      if Path.is_file path && Filename.check_suffix basename "md" then
-        let post = create_page ~dir ~proc_mgr ~target_dir config path in
-        posts := post :: !posts );
-  (* Sort most recent first *)
-  List.sort
+      if Path.is_file path && Filename.check_suffix basename "md" then begin
+        let (page_data, _) as post =
+          create_page ~dir ~proc_mgr ~target_dir config path
+        in
+        (if post_date page_data = None then
+           Logs.warn (fun m -> m "post has no date: %a" Path.pp path));
+        posts := post :: !posts
+      end );
+  (* Sort most recent first; undated posts go to the bottom. *)
+  List.stable_sort
     (fun (a, _) (b, _) ->
-      match (a, b) with
-      | Page.Post a, Post b ->
-        (* FIXME: Support posts without date and push them to the bottom *)
-        let a = Option.get a.date |> Ptime.to_float_s in
-        let b = Option.get b.date |> Ptime.to_float_s in
-        Float.compare b a
-      | _ -> assert false )
+      match
+        ( post_date a |> Option.map Ptime.to_float_s
+        , post_date b |> Option.map Ptime.to_float_s )
+      with
+      | Some da, Some db -> Float.compare db da
+      | Some _, None -> -1
+      | None, Some _ -> 1
+      | None, None -> 0 )
     !posts
 
 let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
