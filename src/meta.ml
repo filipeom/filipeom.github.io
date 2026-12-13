@@ -1,23 +1,20 @@
+(** Split the leading YAML front matter from the Markdown body.
+
+    Front matter starts with a ["---"] line at the very top of the file and
+    ends at the next ["---"] line. Anything after the closing delimiter is
+    content, including further ["---"] lines (e.g. horizontal rules). *)
 let parse lines =
-  let in_metadata = ref false in
-  let rec loop (meta, content) = function
-    | [] -> (meta, content)
-    | line :: remaining ->
-      if String.starts_with ~prefix:"---" line then begin
-        in_metadata := not !in_metadata;
-        loop (meta, content) remaining
-      end
-      else begin
-        let acc =
-          if !in_metadata then (line :: meta, content)
-          else (meta, line :: content)
-        in
-        loop acc remaining
-      end
-  in
-  let meta, content = loop ([], []) lines in
-  let meta =
-    String.concat "\n" (List.rev meta) |> Yaml.of_string |> Result.get_ok
-  in
-  let content = String.concat "\n" @@ List.rev content in
-  (meta, content)
+  let is_delim line = String.trim line = "---" in
+  match lines with
+  | first :: rest when is_delim first ->
+    let rec collect meta = function
+      | [] -> (List.rev meta, [])
+      | line :: rest when is_delim line -> (List.rev meta, rest)
+      | line :: rest -> collect (line :: meta) rest
+    in
+    let meta, content = collect [] rest in
+    let meta = String.concat "\n" meta |> Yaml.of_string |> Result.get_ok in
+    (meta, String.concat "\n" content)
+  | lines ->
+    let meta = Yaml.of_string "" |> Result.get_ok in
+    (meta, String.concat "\n" lines)
