@@ -15,10 +15,17 @@ let copy_file src dst =
   with_open_in src @@ fun ic ->
   with_open_out ~create:(`Or_truncate 0o644) dst @@ fun oc -> Eio.Flow.copy ic oc
 
-(** Moves the contents of a directory into another *)
-let copy_directory ~into source =
+(** Recursively copy the contents of a directory into another. *)
+let rec copy_directory ~into source =
   iter source @@ fun file ->
   let _, basename = split file |> Option.get in
-  let new_file = into / basename in
-  Logs.debug (fun m -> m "mv %a %a" pp file pp new_file);
-  copy_file file new_file
+  let dest = into / basename in
+  if is_directory file then begin
+    Logs.debug (fun m -> m "mkdir %a" pp dest);
+    mkdirs ~exists_ok:true ~perm:0o755 dest;
+    copy_directory ~into:dest file
+  end
+  else begin
+    Logs.debug (fun m -> m "copy %a -> %a" pp file pp dest);
+    copy_file file dest
+  end
