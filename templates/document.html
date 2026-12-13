@@ -1,28 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ site.lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ page_title }}</title>
-<link rel="icon" type="image/x-icon" href="/img/favicon.ico">
+<link rel="icon" type="image/x-icon" href="{{ site.base_url }}/img/favicon.ico">
 <meta name="description" content="{{ description }}">
-<meta name="author" content="Filipe Marques">
+<meta name="author" content="{{ author.name }}">
 <meta property="og:title" content="{{ page_title }}">
 <meta property="og:description" content="{{ description }}">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/css/pygments.css">
+<link rel="stylesheet" href="{{ site.base_url }}/css/style.css">
+<link rel="stylesheet" href="{{ site.base_url }}/css/pygments.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org/",
   "@type": "Person",
-  "name": "Filipe Marques",
-  "jobTitle": "PhD Student",
+  "name": "{{ author.name }}",
+  "jobTitle": "{{ author.job_title }}",
   "affiliation": {
     "@type": "Organization",
-    "name": "INESC-ID / Instituto Superior Técnico"
+    "name": "{{ author.affiliation }}"
   },
-  "url": "https://www.filipeom.dev",
+  "url": "{{ site.url }}",
   "sameAs": [
     "https://github.com/{{ author.github }}",
     "https://orcid.org/{{ author.orcid }}",

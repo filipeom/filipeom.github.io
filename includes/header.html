@@ -1,9 +1,7 @@
 <header>
 <nav>
-<a href="/">About</a> |
-<a href="/blog/index.html">Blog</a> |
-<a href="/projects.html">Projects</a> |
-<a href="/publications.html">Publications</a>
+{% for item in nav %}<a href="{{ site.base_url }}{{ item.url }}">{{ item.label }}</a>{% if not loop.last %} |
+{% endif %}{% endfor %}
 </nav>
 </header>
 <hr>

@@ -1,6 +1,23 @@
+site:
+  title: Filipe Marques
+  description: INESC-ID / IST
+  url: https://www.filipeom.dev
+  lang: en
+  base_url: ""
+  source_url: https://github.com/filipeom/filipeom.github.io
+
 author:
+  name: Filipe Marques
   email: filipe.s.marques@tecnico.ulisboa.pt
   orcid: 0000-0002-2555-5382
   scholar: EubAGLQAAAAJ
   github: filipeom
   linkedin: filipeom
+  job_title: PhD Student
+  affiliation: INESC-ID / Instituto Superior Técnico
+
+nav:
+  - { label: About, url: / }
+  - { label: Blog, url: /blog/index.html }
+  - { label: Projects, url: /projects.html }
+  - { label: Publications, url: /publications.html }

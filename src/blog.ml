@@ -93,10 +93,12 @@ let process_markdown ~proc_mgr file =
   in
   (page_data, html_content)
 
-let render_content ~dir page_data html_content =
+let render_content ~dir config page_data html_content =
   let open Jingoo_build.Types in
   let page_models = Page.models page_data in
-  let models = ("content", string html_content) :: page_models in
+  let models =
+    ("content", string html_content) :: (Config.models config @ page_models)
+  in
   let template_file = Source.template ~dir (Page.get_template page_data) in
   Jingoo.Jg_template.from_string ~models @@ Path.load template_file
 
@@ -118,9 +120,9 @@ let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   let page_data, html_content = process_markdown ~proc_mgr file in
-  let content = render_content ~dir page_data html_content in
+  let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
-  Path.save ~create:(`If_missing 0o644) target_file document;
+  Path.save ~create:(`Or_truncate 0o644) target_file document;
   (page_data, target_file)
 
 let create_pages ~dir ~proc_mgr config () =
@@ -161,16 +163,17 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
         let page_models = Page.models page_data in
         let _, post_path = Path.split path |> Option.get in
         let page_models =
-          ("url", string (Filename.concat "/blog" post_path)) :: page_models
+          ("url", string (Config.url_for config ("/blog/" ^ post_path)))
+          :: page_models
         in
         obj page_models )
       posts
   in
   let models = Jingoo_build.Types.[ ("posts", list models) ] in
   let html_content = Jingoo.Jg_template.from_string ~models html_content in
-  let content = render_content ~dir page_data html_content in
+  let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
-  Path.save ~create:(`If_missing 0o644) target_file document
+  Path.save ~create:(`Or_truncate 0o644) target_file document
 
 let create_blog ~dir ~proc_mgr config () =
   let target_dir = Path.(Target.site ~dir / "blog") in
