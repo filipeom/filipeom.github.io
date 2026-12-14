@@ -1,0 +1,3 @@
+{%- if page_title -%}<h1>{{ page_title }}</h1>{%- endif -%}
+{%- if profile_photo -%}<img src="{{ site.base_url }}/img/{{ profile_photo }}">{%- endif -%}
+{%- autoescape false -%} {{ content }} {%- endautoescape -%}

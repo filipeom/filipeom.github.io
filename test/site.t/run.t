@@ -1,0 +1,177 @@
+Copy the fixture with symlinks resolved: dune's sandbox symlinks dependencies,
+and Eio's [cwd] refuses to follow symlinks that leave it.
+
+  $ cp -RL fixture site && cd site
+
+Build the fixture site:
+
+  $ blogger run 2> log
+
+Warnings and errors (debug output is ignored, and sorted because pages are
+built concurrently):
+
+  $ grep -E '\[(WARNING|ERROR)\]' log | sort
+  blogger: [WARNING] post has no date: <posts:undated.md>
+
+Generated files:
+
+  $ find _build/_html -type f | sort
+  _build/_html/about.html
+  _build/_html/blog/2024-01-01_older.html
+  _build/_html/blog/2024-06-01_newer.html
+  _build/_html/blog/index.html
+  _build/_html/blog/undated.html
+  _build/_html/css/style.css
+  _build/_html/img/icons/dot.svg
+  _build/_html/index.html
+  _build/_html/publications.html
+
+Pages:
+
+  $ cat _build/_html/index.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Home | Test Site</title>
+  <meta name="description" content="The home page">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Home</h1><img src="/img/me.png"><p>Hello, I'm <em>Jane</em>.</p>
+  </main>
+  </body>
+  </html>
+
+  $ cat _build/_html/about.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>About | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>About</h1><p>Above the rule.</p>
+  <hr>
+  <p>Below the rule.</p>
+  </main>
+  </body>
+  </html>
+
+  $ cat _build/_html/publications.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Publications | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Publications</h1><ul>
+  
+  <li><em>A Conference Paper</em>. <strong>Jane Doe</strong> and João André. In Proceedings of a Conference (CONF'24). [<a href="/pdf/doe24.pdf">pdf</a>] [<a href="https://example.com/code">code</a>]</li>
+  
+  <li><em>A Journal Paper</em>. Hans Müller and <strong>Jane Doe</strong>. Some Journal (2023). [<a href="https://example.com/paper.pdf">pdf</a>]</li>
+  
+  </ul>
+  <ul>
+  
+  <li><em>A Thesis</em>. <strong>Jane Doe</strong>.</li>
+  
+  </ul>
+  </main>
+  </body>
+  </html>
+
+Blog index, newest first and undated posts last:
+
+  $ cat _build/_html/blog/index.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Blog | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Blog</h1><ul>
+  
+  <li>2024-06-01 <a href="/blog/2024-06-01_newer.html">Newer Post</a></li>
+  
+  <li>2024-01-01 <a href="/blog/2024-01-01_older.html">Older Post</a></li>
+  
+  <li><a href="/blog/undated.html">Undated Post</a></li>
+  
+  </ul>
+  </main>
+  </body>
+  </html>
+
+Posts:
+
+  $ cat _build/_html/blog/2024-01-01_older.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Older Post | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Older Post</h1><time>2024-01-01</time><p class="summary">The first post.</p><div class="highlight"><pre><span></span><span class="k">let</span> <span class="n">x</span> <span class="o">=</span> <span class="mi">1</span>
+  </pre></div>
+  
+  <pre><code>plain block
+  </code></pre>
+  </main>
+  </body>
+  </html>
+
+  $ cat _build/_html/blog/2024-06-01_newer.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Newer Post | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Newer Post</h1><time>2024-06-01</time><p>A <a href="https://example.com">link</a>.</p>
+  </main>
+  </body>
+  </html>
+
+  $ cat _build/_html/blog/undated.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Undated Post | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Undated Post</h1><p>No date here.</p>
+  </main>
+  </body>
+  </html>

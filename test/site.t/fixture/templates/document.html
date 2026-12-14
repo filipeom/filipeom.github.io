@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="{{ site.lang }}">
+<head>
+<title>{{ page_title }} | {{ site.title }}</title>
+<meta name="description" content="{{ description }}">
+<meta name="author" content="{{ author.name }}">
+<link rel="stylesheet" href="{{ site.base_url }}/css/style.css">
+</head>
+<body>
+{% include "includes/header.html" %}
+<main>
+{%- autoescape false -%} {{ content }} {%- endautoescape -%}
+</main>
+</body>
+</html>
