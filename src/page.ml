@@ -73,7 +73,12 @@ type t =
 
 let of_yaml yaml =
   let open Result.Syntax in
-  let* layout = Yaml.Util.find "layout" yaml in
+  let* layout =
+    match yaml with
+    | `O _ -> Yaml.Util.find "layout" yaml
+    | `Null -> Error (`Msg "missing front matter (a page must define a layout)")
+    | _ -> Error (`Msg "front matter must be a YAML mapping")
+  in
   match layout with
   | None -> Error (`Msg "a page must define a layout")
   | Some (`String "base") ->
