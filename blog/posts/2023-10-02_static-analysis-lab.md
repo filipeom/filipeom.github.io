@@ -100,13 +100,13 @@ To begin, please download and extract the file provided on the class page (or [h
 $ unzip lab-static-analysis.zip
 ```
 
-It's important to note that both clang-analyzer and Infer are currently only available on Unix-like operating systems, such as Linux and macOS. Therefore, if you are using Windows, we highly recommend using [WSL 2 (Windows Subsystem for Linux)](https://learn.microsoft.com/en-us/windows/wsl/install). Below, we provide step-by-step instructions on how to install clang-analyzer and Infer. Notably, for this lab, using Infer's Docker image is highly recommended as it comes pre-installed with both Infer and clang-analyzer (instructions on Docker here: [Getting Infer: Docker Image](#docker)).
+It's important to note that both clang-analyzer and Infer are currently only available on Unix-like operating systems, such as Linux and macOS. Therefore, if you are using Windows, we highly recommend using [WSL 2 (Windows Subsystem for Linux)](https://learn.microsoft.com/en-us/windows/wsl/install). Below, we provide step-by-step instructions on how to install clang-analyzer and Infer. Notably, for this lab, using Infer's Docker image is highly recommended as it comes pre-installed with both Infer and clang-analyzer (instructions on Docker here: [Getting Infer: Docker Image](#getting-infer-docker-image)).
 
 ## Getting Clang-Analyzer
 
 To install clang-analyzer, you can follow these steps based on your operating system below.
 
-It's worth noting that if you opt for the recommended Infer Docker image, clang-analyzer comes pre-installed. You can find instructions for setting up the Infer Docker image here: [Getting Infer: Docker Image](#docker).
+It's worth noting that if you opt for the recommended Infer Docker image, clang-analyzer comes pre-installed. You can find instructions for setting up the Infer Docker image here: [Getting Infer: Docker Image](#getting-infer-docker-image).
 
 ### macOS
 
@@ -152,9 +152,11 @@ $ sudo tar -C /opt -xvf infer-linux64-v1.1.0.tar.xz && \
 sudo ln -s /opt/infer-linux64-v1.1.0/bin/infer /usr/local/bin/infer
 ```
 
-## Getting Infer: Docker Image {#docker}
+## Getting Infer: Docker Image
 
-You also have the option to use Infer's Docker image, conveniently included in the lab zipfile. However, if you plan to run Docker inside the lab computers, please be aware that you'll need to execute a few configuration commands before building Infer's Docker image. Comprehensive instructions for this can be found in our FAQ\footnote{\url{https://rnl.tecnico.ulisboa.pt/faq/\#docker}} (reproduced below for your convenience). If you are not utilizing lab computers, you may skip the subsequent paragraph (i.e., **Setup Docker**).
+You also have the option to use Infer's Docker image, conveniently included in the lab zipfile. However, if you plan to run Docker inside the lab computers, please be aware that you'll need to execute a few configuration commands before building Infer's Docker image. Comprehensive instructions for this can be found in our FAQ[^1] (reproduced below for your convenience). If you are not utilizing lab computers, you may skip the subsequent paragraph (i.e., **Setup Docker**).
+
+[^1]: <https://rnl.tecnico.ulisboa.pt/faq/#docker>
 
 **Setup Docker.** The following command should only be executed *once*:
 

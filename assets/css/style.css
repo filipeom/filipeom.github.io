@@ -13,6 +13,32 @@ a:active { color: ActiveText; }
 
 img { max-width: 100%; height: auto; }
 
+/* Anchor permalinks on headings with ids: Cmarkit's HTML backend emits an
+   empty <a class="anchor" href="#id"> as the heading's first child; give it
+   a visible "#" (which is also its clickable area) on hover/focus. The
+   anchor is positioned into the body's left padding so it takes no inline
+   space and the heading text stays aligned with the paragraphs. */
+:is(h1, h2, h3, h4, h5, h6)[id] {
+  position: relative;
+  scroll-margin-top: 1em;
+}
+
+:is(h1, h2, h3, h4, h5, h6)[id] a.anchor {
+  position: absolute;
+  left: -1em;
+  text-decoration: none;
+}
+
+:is(h1, h2, h3, h4, h5, h6)[id] a.anchor::before {
+  content: "#";
+  opacity: 0;
+}
+
+:is(h1, h2, h3, h4, h5, h6)[id]:hover a.anchor::before,
+:is(h1, h2, h3, h4, h5, h6)[id] a.anchor:focus::before {
+  opacity: 1;
+}
+
 .profile-picture {
   float: right;
   width: 200px;
