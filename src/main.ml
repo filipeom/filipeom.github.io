@@ -16,18 +16,18 @@ let cli =
 let exitcode =
   match Cmdliner.Cmd.eval_value cli with
   | Ok (`Help | `Version) -> Cmd.Exit.ok
-  | Ok (`Ok result) -> begin
-    match result with
+  | Ok (`Ok result) ->
+    begin match result with
     | Ok () -> Cmd.Exit.ok
     | Error (`Msg e) ->
       Logs.err (fun m -> m "%s" e);
       1
-  end
-  | Error e -> begin
-    match e with
+    end
+  | Error e ->
+    begin match e with
     | `Term -> Cmd.Exit.some_error
     | `Exn -> Cmd.Exit.internal_error
     | `Parse -> Cmd.Exit.cli_error
-  end
+    end
 
 let () = exit exitcode

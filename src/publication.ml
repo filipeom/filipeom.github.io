@@ -20,50 +20,116 @@ type t =
 
 let acute c =
   match c with
-  | 'a' -> "á" | 'c' -> "ć" | 'e' -> "é" | 'i' -> "í" | 'l' -> "ĺ"
-  | 'n' -> "ń" | 'o' -> "ó" | 'r' -> "ŕ" | 's' -> "ś" | 'u' -> "ú"
-  | 'y' -> "ý" | 'z' -> "ź" | 'A' -> "Á" | 'C' -> "Ć" | 'E' -> "É"
-  | 'I' -> "Í" | 'L' -> "Ĺ" | 'N' -> "Ń" | 'O' -> "Ó" | 'R' -> "Ŕ"
-  | 'S' -> "Ś" | 'U' -> "Ú" | 'Y' -> "Ý" | 'Z' -> "Ź"
+  | 'a' -> "á"
+  | 'c' -> "ć"
+  | 'e' -> "é"
+  | 'i' -> "í"
+  | 'l' -> "ĺ"
+  | 'n' -> "ń"
+  | 'o' -> "ó"
+  | 'r' -> "ŕ"
+  | 's' -> "ś"
+  | 'u' -> "ú"
+  | 'y' -> "ý"
+  | 'z' -> "ź"
+  | 'A' -> "Á"
+  | 'C' -> "Ć"
+  | 'E' -> "É"
+  | 'I' -> "Í"
+  | 'L' -> "Ĺ"
+  | 'N' -> "Ń"
+  | 'O' -> "Ó"
+  | 'R' -> "Ŕ"
+  | 'S' -> "Ś"
+  | 'U' -> "Ú"
+  | 'Y' -> "Ý"
+  | 'Z' -> "Ź"
   | c -> String.make 1 c
 
 let grave c =
   match c with
-  | 'a' -> "à" | 'e' -> "è" | 'i' -> "ì" | 'o' -> "ò" | 'u' -> "ù"
-  | 'A' -> "À" | 'E' -> "È" | 'I' -> "Ì" | 'O' -> "Ò" | 'U' -> "Ù"
+  | 'a' -> "à"
+  | 'e' -> "è"
+  | 'i' -> "ì"
+  | 'o' -> "ò"
+  | 'u' -> "ù"
+  | 'A' -> "À"
+  | 'E' -> "È"
+  | 'I' -> "Ì"
+  | 'O' -> "Ò"
+  | 'U' -> "Ù"
   | c -> String.make 1 c
 
 let circumflex c =
   match c with
-  | 'a' -> "â" | 'e' -> "ê" | 'i' -> "î" | 'o' -> "ô" | 'u' -> "û"
-  | 'c' -> "ĉ" | 'g' -> "ĝ" | 'h' -> "ĥ" | 'j' -> "ĵ" | 's' -> "ŝ"
-  | 'w' -> "ŵ" | 'y' -> "ŷ" | 'A' -> "Â" | 'E' -> "Ê" | 'I' -> "Î"
-  | 'O' -> "Ô" | 'U' -> "Û"
+  | 'a' -> "â"
+  | 'e' -> "ê"
+  | 'i' -> "î"
+  | 'o' -> "ô"
+  | 'u' -> "û"
+  | 'c' -> "ĉ"
+  | 'g' -> "ĝ"
+  | 'h' -> "ĥ"
+  | 'j' -> "ĵ"
+  | 's' -> "ŝ"
+  | 'w' -> "ŵ"
+  | 'y' -> "ŷ"
+  | 'A' -> "Â"
+  | 'E' -> "Ê"
+  | 'I' -> "Î"
+  | 'O' -> "Ô"
+  | 'U' -> "Û"
   | c -> String.make 1 c
 
 let tilde c =
   match c with
-  | 'a' -> "ã" | 'n' -> "ñ" | 'o' -> "õ"
-  | 'A' -> "Ã" | 'N' -> "Ñ" | 'O' -> "Õ"
+  | 'a' -> "ã"
+  | 'n' -> "ñ"
+  | 'o' -> "õ"
+  | 'A' -> "Ã"
+  | 'N' -> "Ñ"
+  | 'O' -> "Õ"
   | c -> String.make 1 c
 
 let umlaut c =
   match c with
-  | 'a' -> "ä" | 'e' -> "ë" | 'i' -> "ï" | 'o' -> "ö" | 'u' -> "ü"
-  | 'y' -> "ÿ" | 'A' -> "Ä" | 'E' -> "Ë" | 'I' -> "Ï" | 'O' -> "Ö"
+  | 'a' -> "ä"
+  | 'e' -> "ë"
+  | 'i' -> "ï"
+  | 'o' -> "ö"
+  | 'u' -> "ü"
+  | 'y' -> "ÿ"
+  | 'A' -> "Ä"
+  | 'E' -> "Ë"
+  | 'I' -> "Ï"
+  | 'O' -> "Ö"
   | 'U' -> "Ü"
   | c -> String.make 1 c
 
 let caron c =
   match c with
-  | 'c' -> "č" | 's' -> "š" | 'z' -> "ž" | 'e' -> "ě" | 'r' -> "ř"
-  | 'd' -> "ď" | 't' -> "ť" | 'n' -> "ň" | 'l' -> "ľ" | 'C' -> "Č"
-  | 'S' -> "Š" | 'Z' -> "Ž" | 'E' -> "Ě" | 'R' -> "Ř"
+  | 'c' -> "č"
+  | 's' -> "š"
+  | 'z' -> "ž"
+  | 'e' -> "ě"
+  | 'r' -> "ř"
+  | 'd' -> "ď"
+  | 't' -> "ť"
+  | 'n' -> "ň"
+  | 'l' -> "ľ"
+  | 'C' -> "Č"
+  | 'S' -> "Š"
+  | 'Z' -> "Ž"
+  | 'E' -> "Ě"
+  | 'R' -> "Ř"
   | c -> String.make 1 c
 
 let cedilla c =
   match c with
-  | 'c' -> "ç" | 's' -> "ş" | 'C' -> "Ç" | 'S' -> "Ş"
+  | 'c' -> "ç"
+  | 's' -> "ş"
+  | 'C' -> "Ç"
+  | 'S' -> "Ş"
   | c -> String.make 1 c
 
 let accent name c =
@@ -81,8 +147,8 @@ let is_accent = function
   | '\'' | '`' | '^' | '~' | '"' | 'v' | 'c' -> true
   | _ -> false
 
-(** Decode the LaTeX accents used in the bib ([\'e], [\'{e}], [{\'e}],
-    [\v{s}], [{\v{s}}], ...) into UTF-8. *)
+(** Decode the LaTeX accents used in the bib ([\'e], [\'{e}], [{\'e}], [\v{s}],
+    [{\v{s}}], ...) into UTF-8. *)
 let decode_latex s =
   let n = String.length s in
   let buf = Buffer.create n in
@@ -101,13 +167,17 @@ let decode_latex s =
       end
       else go (i + 1)
     end
-    else if s.[i] = '{' && i + 2 < n && s.[i + 1] = '\\'
-            && is_accent s.[i + 2]
+    else if s.[i] = '{' && i + 2 < n && s.[i + 1] = '\\' && is_accent s.[i + 2]
     then begin
       let name = s.[i + 2] in
       let arg = i + 3 in
-      if arg < n && s.[arg] = '{' && arg + 2 < n && s.[arg + 2] = '}'
-         && arg + 3 < n && s.[arg + 3] = '}'
+      if
+        arg < n
+        && s.[arg] = '{'
+        && arg + 2 < n
+        && s.[arg + 2] = '}'
+        && arg + 3 < n
+        && s.[arg + 3] = '}'
       then begin
         Buffer.add_string buf (accent name s.[arg + 1]);
         go (arg + 4)
@@ -131,9 +201,7 @@ let decode_latex s =
 (** Strip the BibTeX capitalization-protection braces that may remain. *)
 let strip_braces s =
   let buf = Buffer.create (String.length s) in
-  String.iter
-    (fun c -> if c <> '{' && c <> '}' then Buffer.add_char buf c)
-    s;
+  String.iter (fun c -> if c <> '{' && c <> '}' then Buffer.add_char buf c) s;
   Buffer.contents buf
 
 let clean s = strip_braces (decode_latex s)
@@ -145,13 +213,16 @@ let clean s = strip_braces (decode_latex s)
 (** The non-standard tags an entry carries alongside its typed fields. *)
 let extra e =
   match e with
-  | Bib.Article (_, tags) | Bib.Inproceedings (_, tags)
-  | Bib.Book (_, tags) | Bib.Techreport (_, tags)
-  | Bib.Phdthesis (_, tags) | Bib.Other (_, tags) -> tags
+  | Bib.Article (_, tags)
+  | Bib.Inproceedings (_, tags)
+  | Bib.Book (_, tags)
+  | Bib.Techreport (_, tags)
+  | Bib.Phdthesis (_, tags)
+  | Bib.Other (_, tags) ->
+    tags
 
 (** Look up a (possibly non-standard) field in the entry's extra tags. *)
-let get_field e name =
-  Bib.Raw.Kv.find name (extra e) |> Option.map Bib.Raw.text
+let get_field e name = Bib.Raw.Kv.find name (extra e) |> Option.map Bib.Raw.text
 
 let of_entry (_, e) =
   let kind = Bib.type' e in
@@ -161,16 +232,16 @@ let of_entry (_, e) =
   in
   let year = Bib.year e in
   let venue =
-    (match kind with
-     | "inproceedings" -> get_field e "booktitle"
-     | "article" -> Bib.journal e
-     | "phdthesis" -> (
-       (* [school] is a typed field of [Bib.Phdthesis], not an extra tag. *)
-       match e with
-       | Bib.Phdthesis (t, _) -> Some (Bib.Phdthesis.school t)
-       | _ -> get_field e "school" )
-     | "mastersthesis" -> get_field e "school"
-     | _ -> Bib.journal e)
+    ( match kind with
+      | "inproceedings" -> get_field e "booktitle"
+      | "article" -> Bib.journal e
+      | "phdthesis" -> (
+        (* [school] is a typed field of [Bib.Phdthesis], not an extra tag. *)
+        match e with
+        | Bib.Phdthesis (t, _) -> Some (Bib.Phdthesis.school t)
+        | _ -> get_field e "school" )
+      | "mastersthesis" -> get_field e "school"
+      | _ -> Bib.journal e )
     |> Option.map clean
   in
   let abbr = get_field e "abbr" |> Option.map clean in
@@ -179,8 +250,7 @@ let of_entry (_, e) =
   { kind; title; authors; year; venue; abbr; pdf; code }
 
 let of_string s : (t list, string) result =
-  try Ok (Bib.of_string s |> List.map of_entry)
-  with
+  try Ok (Bib.of_string s |> List.map of_entry) with
   | Bib.Error (_loc, msg) -> Error msg
   | exn -> Error (Printexc.to_string exn)
 
@@ -201,7 +271,7 @@ let sort ps =
     (fun a b ->
       let ya = Option.value a.year ~default:0 in
       let yb = Option.value b.year ~default:0 in
-      if ya <> yb then compare yb ya else compare a.title b.title)
+      if ya <> yb then compare yb ya else compare a.title b.title )
     ps
 
 (* ------------------------------------------------------------------ *)
@@ -216,7 +286,7 @@ let html_escape s =
       | '<' -> Buffer.add_string buf "&lt;"
       | '>' -> Buffer.add_string buf "&gt;"
       | '"' -> Buffer.add_string buf "&quot;"
-      | c -> Buffer.add_char buf c)
+      | c -> Buffer.add_char buf c )
     s;
   Buffer.contents buf
 
@@ -226,8 +296,8 @@ let rec join = function
   | [ x; y ] -> x ^ " and " ^ y
   | x :: rest -> x ^ ", " ^ join rest
 
-(** Format authors as "First Last, ... and First Last", bolding the site
-    author. *)
+(** Format authors as "First Last, ... and First Last", bolding the site author.
+*)
 let format_authors ~author_name authors =
   let norm s = String.lowercase_ascii (String.trim s) in
   let self = norm author_name in
@@ -272,20 +342,20 @@ let citation_html ~author_name ~base_url p =
   let buf = Buffer.create 256 in
   Buffer.add_string buf ("<em>" ^ html_escape p.title ^ "</em>. ");
   Buffer.add_string buf (format_authors ~author_name p.authors);
-  (match p.venue with
-   | Some v -> Buffer.add_string buf (". " ^ venue_clause p (html_escape v) ^ ".")
-   | None -> Buffer.add_string buf ".");
-  (match p.pdf with
-   | Some pdf ->
-     Buffer.add_string buf
-       (Fmt.str " [<a href=\"%s\">pdf</a>]"
-          (html_escape (pdf_url ~base_url pdf)))
-   | None -> ());
-  (match p.code with
-   | Some code ->
-     Buffer.add_string buf
-       (Fmt.str " [<a href=\"%s\">code</a>]" (html_escape code))
-   | None -> ());
+  ( match p.venue with
+  | Some v -> Buffer.add_string buf (". " ^ venue_clause p (html_escape v) ^ ".")
+  | None -> Buffer.add_string buf "." );
+  ( match p.pdf with
+  | Some pdf ->
+    Buffer.add_string buf
+      (Fmt.str " [<a href=\"%s\">pdf</a>]"
+         (html_escape (pdf_url ~base_url pdf)) )
+  | None -> () );
+  ( match p.code with
+  | Some code ->
+    Buffer.add_string buf
+      (Fmt.str " [<a href=\"%s\">code</a>]" (html_escape code))
+  | None -> () );
   Buffer.contents buf
 
 (* ------------------------------------------------------------------ *)
@@ -295,7 +365,7 @@ let citation_html ~author_name ~base_url p =
 let models ~author_name ~base_url ps =
   let citation p =
     Jingoo_build.Types.(
-      obj [ ("citation", string (citation_html ~author_name ~base_url p)) ])
+      obj [ ("citation", string (citation_html ~author_name ~base_url p)) ] )
   in
   let papers = papers ps |> sort |> List.map citation in
   let theses = theses ps |> sort |> List.map citation in

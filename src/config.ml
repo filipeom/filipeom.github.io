@@ -20,7 +20,10 @@ type site =
   }
 [@@deriving make, show, yaml ~skip_unknown]
 
-type nav_item = { label : string; url : string }
+type nav_item =
+  { label : string
+  ; url : string
+  }
 [@@deriving make, show, yaml ~skip_unknown]
 
 type t =
@@ -36,8 +39,7 @@ type t =
 let normalize_base = function
   | "" | "/" -> ""
   | s ->
-    if String.ends_with ~suffix:"/" s then
-      String.sub s 0 (String.length s - 1)
+    if String.ends_with ~suffix:"/" s then String.sub s 0 (String.length s - 1)
     else s
 
 let base_url config =
@@ -76,7 +78,7 @@ let models_site (site : site option) =
 
 let nav_model item =
   Jingoo_build.Types.(
-    obj [ ("label", string item.label); ("url", string item.url) ])
+    obj [ ("label", string item.label); ("url", string item.url) ] )
 
 let models config =
   Jingoo_build.Types.

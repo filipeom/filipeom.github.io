@@ -110,7 +110,9 @@ let template_error msg =
 (** Run [f], turning both [Error]s and exceptions (unreadable files, template
     errors, ...) into an [Error] prefixed with [file]. *)
 let in_file file f =
-  let prefixed msg = Error (`Msg (Fmt.str "%s: %s" (Path.to_string file) msg)) in
+  let prefixed msg =
+    Error (`Msg (Fmt.str "%s: %s" (Path.to_string file) msg))
+  in
   match f () with
   | Ok _ as ok -> ok
   | Error (`Msg msg) -> prefixed msg
@@ -200,9 +202,9 @@ let is_markdown path =
 let create_pages ~dir ~proc_mgr ~errors config () =
   let pages = Source.pages ~dir in
   if Path.is_directory pages then
-  Path.iter pages @@ fun path ->
-  if is_markdown path then
-    ignore (Errors.report errors (create_page ~dir ~proc_mgr config path))
+    Path.iter pages @@ fun path ->
+    if is_markdown path then
+      ignore (Errors.report errors (create_page ~dir ~proc_mgr config path))
 
 let post_date = function Page.Post p -> p.date | _ -> None
 
@@ -210,8 +212,7 @@ let create_posts ~dir ~proc_mgr ~errors ~target_dir config =
   let posts = ref [] in
   let posts_dir = Path.(dir / "blog" / "posts") in
   if Path.is_directory posts_dir then
-  Path.iter posts_dir
-    (fun path ->
+    Path.iter posts_dir (fun path ->
       if is_markdown path then
         match
           Errors.report errors
@@ -262,12 +263,12 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
 
 let create_blog ~dir ~proc_mgr ~errors config () =
   if Path.is_directory Path.(dir / "blog") then begin
-  let target_dir = Path.(Target.site ~dir / "blog") in
-  Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
-  let posts = create_posts ~dir ~proc_mgr ~errors ~target_dir config in
-  ignore
-    (Errors.report errors
-       (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
+    let target_dir = Path.(Target.site ~dir / "blog") in
+    Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
+    let posts = create_posts ~dir ~proc_mgr ~errors ~target_dir config in
+    ignore
+      (Errors.report errors
+         (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
   end
 
 let init () =
@@ -287,9 +288,9 @@ let build () =
   Path.mkdirs ~exists_ok:true ~perm:0o755 (Target.site ~dir);
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
-    ignore
-      (Errors.report errors
-         (in_file (Source.assets ~dir) @@ fun () -> Ok (create_assets ~dir ())) )
+      ignore
+        (Errors.report errors
+           (in_file (Source.assets ~dir) @@ fun () -> Ok (create_assets ~dir ())) )
   in
   Eio.Fiber.all
     [ assets

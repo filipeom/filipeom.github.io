@@ -1,9 +1,9 @@
 (** Split the leading YAML front matter from the Markdown body.
 
-    Front matter starts with a ["---"] line at the very top of the file and
-    ends at the next ["---"] line. Anything after the closing delimiter is
-    content, including further ["---"] lines (e.g. horizontal rules). A file
-    without front matter yields [`Null] metadata. *)
+    Front matter starts with a ["---"] line at the very top of the file and ends
+    at the next ["---"] line. Anything after the closing delimiter is content,
+    including further ["---"] lines (e.g. horizontal rules). A file without
+    front matter yields [`Null] metadata. *)
 let parse lines =
   let is_delim line = String.trim line = "---" in
   match lines with

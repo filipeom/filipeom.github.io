@@ -33,7 +33,8 @@ let rec iter ?(recurse = false) dir f =
 (** Byte copy of a file *)
 let copy_file src dst =
   with_open_in src @@ fun ic ->
-  with_open_out ~create:(`Or_truncate 0o644) dst @@ fun oc -> Eio.Flow.copy ic oc
+  with_open_out ~create:(`Or_truncate 0o644) dst @@ fun oc ->
+  Eio.Flow.copy ic oc
 
 (** Recursively copy the contents of a directory into another. *)
 let rec copy_directory ~into source =

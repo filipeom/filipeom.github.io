@@ -6,7 +6,8 @@ let of_string s =
     Ptime.of_rfc3339 s
     |> Result.map_error (fun (`RFC3339 _) ->
       `Msg
-        (Fmt.str "invalid date %S: expected RFC 3339, e.g. 2024-01-31T12:00:00+00:00"
+        (Fmt.str
+           "invalid date %S: expected RFC 3339, e.g. 2024-01-31T12:00:00+00:00"
            s ) )
   in
   Ok time
