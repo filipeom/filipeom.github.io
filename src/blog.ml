@@ -79,21 +79,66 @@ let highlighter ~proc_mgr =
   in
   Mapper.make ~block ()
 
+(** Collapse the line breaks some libraries put in their error messages. *)
+let one_line msg =
+  String.split_on_char '\n' msg
+  |> List.map String.trim
+  |> List.filter (( <> ) "")
+  |> String.concat " "
+
+(** Per-build error collector. Fibers run on a single domain and never yield
+    between reading and updating [count], so a plain mutable field is enough. *)
+module Errors = struct
+  type t = { mutable count : int }
+
+  let create () = { count = 0 }
+
+  (** Log [Error]s and count them, so the build can carry on and report every
+      problem instead of stopping at the first one. *)
+  let report t = function
+    | Ok v -> Some v
+    | Error (`Msg msg) ->
+      t.count <- t.count + 1;
+      Logs.err (fun m -> m "%s" (one_line msg));
+      None
+end
+
+let template_error msg =
+  (* Jingoo reports e.g. "Error line 2, col 1, token endfor". *)
+  "template " ^ String.uncapitalize_ascii msg
+
+(** Run [f], turning both [Error]s and exceptions (unreadable files, template
+    errors, ...) into an [Error] prefixed with [file]. *)
+let in_file file f =
+  let prefixed msg = Error (`Msg (Fmt.str "%s: %s" (Path.to_string file) msg)) in
+  match f () with
+  | Ok _ as ok -> ok
+  | Error (`Msg msg) -> prefixed msg
+  | exception (Eio.Cancel.Cancelled _ as exn) -> raise exn
+  | exception Path.Unreadable (path, reason) ->
+    if path = Path.to_string file then prefixed reason
+    else prefixed (Fmt.str "%s: %s" path reason)
+  | exception Failure msg -> prefixed msg
+  | exception Jingoo.Jg_types.SyntaxError msg -> prefixed (template_error msg)
+  | exception exn -> prefixed (Printexc.to_string exn)
+
+(** Render a template file, naming it in syntax errors. *)
+let render_template ~models template_file =
+  let source = Path.load template_file in
+  try Jingoo.Jg_template.from_string ~models source
+  with Jingoo.Jg_types.SyntaxError msg ->
+    Fmt.failwith "%s: %s" (Path.to_string template_file) (template_error msg)
+
 let process_markdown ~proc_mgr file =
+  let open Result.Syntax in
   let lines = Path.load file |> String.split_on_char '\n' in
-  let meta, content = Meta.parse lines in
+  let* meta, content = Meta.parse lines in
+  let+ page_data = Page.of_yaml meta in
   let doc =
     Cmarkit.Doc.of_string content
     |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
   in
-  let html_content = Cmarkit_html.of_doc ~safe:false doc in
-  let page_data =
-    Page.of_yaml meta
-    |> Result.map_error (fun (`Msg err) ->
-      Logs.err (fun m -> m "Could not parse yaml metadata: %s" err) )
-    |> Result.get_ok
-  in
-  (page_data, html_content)
+  (page_data, Cmarkit_html.of_doc ~safe:false doc)
 
 let render_content ~dir config page_data html_content =
   let open Jingoo_build.Types in
@@ -102,7 +147,7 @@ let render_content ~dir config page_data html_content =
     ("content", string html_content) :: (Config.models config @ page_models)
   in
   let template_file = Source.template ~dir (Page.get_template page_data) in
-  Jingoo.Jg_template.from_string ~models @@ Path.load template_file
+  render_template ~models template_file
 
 let render_document ~dir config content page_data =
   let open Jingoo_build.Types in
@@ -111,30 +156,24 @@ let render_document ~dir config content page_data =
     (("content", string content) :: Config.models config) @ page_models
   in
   let template_file = Source.template ~dir "document.html" in
-  Jingoo.Jg_template.from_string ~models @@ Path.load template_file
+  render_template ~models template_file
 
 (** Render the bibliography into the body of a [layout: publications] page. *)
 let inject_publications ~dir (config : Config.t) html_content =
+  let open Result.Syntax in
   let bib_file = Path.(Source.data ~dir / "papers.bib") in
-  match Path.load bib_file with
-  | exception exn ->
-    Logs.err (fun m ->
-      m "could not read bibliography %a: %s" Path.pp bib_file
-        (Printexc.to_string exn) );
-    html_content
-  | content -> (
-    match Publication.of_string content with
-    | Error msg ->
-      Logs.err (fun m ->
-        m "could not parse bibliography %a: %s" Path.pp bib_file msg );
-      html_content
-    | Ok pubs ->
-      let author_name = Option.value config.author.name ~default:"" in
-      let base_url = Config.normalize_base (Config.base_url config) in
-      let models = Publication.models ~author_name ~base_url pubs in
-      Jingoo.Jg_template.from_string ~models html_content )
+  let* pubs =
+    Publication.of_string (Path.load bib_file)
+    |> Result.map_error (fun msg ->
+      `Msg (Fmt.str "%s: %s" (Path.to_string bib_file) msg) )
+  in
+  let author_name = Option.value config.author.name ~default:"" in
+  let base_url = Config.normalize_base (Config.base_url config) in
+  let models = Publication.models ~author_name ~base_url pubs in
+  Ok (Jingoo.Jg_template.from_string ~models html_content)
 
 let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
+  let open Result.Syntax in
   let target_dir =
     match target_dir with
     | None -> Target.site ~dir
@@ -142,39 +181,47 @@ let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
   in
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
-  let page_data, html_content = process_markdown ~proc_mgr file in
-  let html_content =
+  in_file file @@ fun () ->
+  let* page_data, html_content = process_markdown ~proc_mgr file in
+  let* html_content =
     match page_data with
     | Page.Publications _ -> inject_publications ~dir config html_content
-    | _ -> html_content
+    | _ -> Ok html_content
   in
   let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document;
-  (page_data, target_file)
+  Ok (page_data, target_file)
 
-let create_pages ~dir ~proc_mgr config () =
-  Path.iter Path.(dir / "pages") @@ fun path ->
+let is_markdown path =
   let _, basename = Path.split path |> Option.get in
-  if Path.is_file path && Filename.check_suffix basename "md" then
-    ignore (create_page ~dir ~proc_mgr config path)
+  Path.is_file path && Filename.check_suffix basename "md"
+
+let create_pages ~dir ~proc_mgr ~errors config () =
+  let pages = Source.pages ~dir in
+  if Path.is_directory pages then
+  Path.iter pages @@ fun path ->
+  if is_markdown path then
+    ignore (Errors.report errors (create_page ~dir ~proc_mgr config path))
 
 let post_date = function Page.Post p -> p.date | _ -> None
 
-let create_posts ~dir ~proc_mgr ~target_dir config =
+let create_posts ~dir ~proc_mgr ~errors ~target_dir config =
   let posts = ref [] in
-  Path.iter
-    Path.(dir / "blog" / "posts")
+  let posts_dir = Path.(dir / "blog" / "posts") in
+  if Path.is_directory posts_dir then
+  Path.iter posts_dir
     (fun path ->
-      let _, basename = Path.split path |> Option.get in
-      if Path.is_file path && Filename.check_suffix basename "md" then begin
-        let (page_data, _) as post =
-          create_page ~dir ~proc_mgr ~target_dir config path
-        in
-        (if post_date page_data = None then
-           Logs.warn (fun m -> m "post has no date: %a" Path.pp path));
-        posts := post :: !posts
-      end );
+      if is_markdown path then
+        match
+          Errors.report errors
+            (create_page ~dir ~proc_mgr ~target_dir config path)
+        with
+        | None -> ()
+        | Some ((page_data, _) as post) ->
+          if post_date page_data = None then
+            Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
+          posts := post :: !posts );
   (* Sort most recent first; undated posts go to the bottom. *)
   List.stable_sort
     (fun (a, _) (b, _) ->
@@ -189,9 +236,11 @@ let create_posts ~dir ~proc_mgr ~target_dir config =
     !posts
 
 let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
+  let open Result.Syntax in
   let blog_index = Path.(dir / "blog" / "index.md") in
   let target_file = Source.as_html target_dir blog_index in
-  let page_data, html_content = process_markdown ~proc_mgr blog_index in
+  in_file blog_index @@ fun () ->
+  let+ page_data, html_content = process_markdown ~proc_mgr blog_index in
   let models =
     let open Jingoo_build.Types in
     List.map
@@ -211,11 +260,15 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document
 
-let create_blog ~dir ~proc_mgr config () =
+let create_blog ~dir ~proc_mgr ~errors config () =
+  if Path.is_directory Path.(dir / "blog") then begin
   let target_dir = Path.(Target.site ~dir / "blog") in
   Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
-  let posts = create_posts ~dir ~proc_mgr ~target_dir config in
-  create_blog_index ~dir ~proc_mgr ~target_dir config posts
+  let posts = create_posts ~dir ~proc_mgr ~errors ~target_dir config in
+  ignore
+    (Errors.report errors
+       (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
+  end
 
 let init () =
   Logs.set_reporter (Logs_fmt.reporter ());
@@ -227,10 +280,22 @@ let build () =
   init ();
   let dir = Eio.Stdenv.cwd env in
   let proc_mgr = Eio.Stdenv.process_mgr env in
-  let+ config = Config.from_file (Source.config ~dir) in
+  let config_file = Source.config ~dir in
+  let* config = in_file config_file @@ fun () -> Config.from_file config_file in
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
+  let errors = Errors.create () in
+  Path.mkdirs ~exists_ok:true ~perm:0o755 (Target.site ~dir);
+  let assets () =
+    if Path.is_directory (Source.assets ~dir) then
+    ignore
+      (Errors.report errors
+         (in_file (Source.assets ~dir) @@ fun () -> Ok (create_assets ~dir ())) )
+  in
   Eio.Fiber.all
-    [ create_assets ~dir
-    ; create_pages ~dir ~proc_mgr config
-    ; create_blog ~dir ~proc_mgr config
-    ]
+    [ assets
+    ; create_pages ~dir ~proc_mgr ~errors config
+    ; create_blog ~dir ~proc_mgr ~errors config
+    ];
+  match errors.count with
+  | 0 -> Ok ()
+  | n -> Error (`Msg (Fmt.str "build failed with %d error(s)" n))
