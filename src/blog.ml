@@ -135,7 +135,7 @@ let process_markdown ~proc_mgr file =
   let* meta, content = Meta.parse lines in
   let+ page_data = Page.of_yaml meta in
   let doc =
-    Cmarkit.Doc.of_string content
+    Cmarkit.Doc.of_string ~strict:false ~heading_auto_ids:true content
     |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
   in
   (page_data, Cmarkit_html.of_doc ~safe:false doc)

@@ -60,6 +60,22 @@ Pages:
   <main><h1>About</h1><p>Above the rule.</p>
   <hr>
   <p>Below the rule.</p>
+  <h2 id="a-section-heading"><a class="anchor" aria-hidden="true" href="#a-section-heading"></a>A Section Heading</h2>
+  <p><del>struck</del></p>
+  <div role="region"><table>
+  <tr>
+  <th>A</th>
+  <th>B</th>
+  </tr>
+  <tr>
+  <td>1</td>
+  <td>2</td>
+  </tr>
+  </table></div><p>A note.<sup><a href="#fn-1" id="ref-1-fn-1" role="doc-noteref" class="fn-label">[1]</a></sup></p>
+  <section role="doc-endnotes"><ol>
+  <li id="fn-1">
+  <p>The footnote.</p>
+  <span><a href="#ref-1-fn-1" role="doc-backlink" class="fn-label">↩︎︎</a></span></li></ol></section>
   </main>
   </body>
   </html>
