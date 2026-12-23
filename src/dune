@@ -9,6 +9,9 @@
   eio
   eio_main
   fpath
+  fmt.cli
+  fmt.tty
+  logs.cli
   logs.fmt
   jingoo
   yaml

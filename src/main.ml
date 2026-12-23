@@ -1,7 +1,20 @@
 open Cmdliner
 
+(** Apply the [--color] and verbosity options before building. The level
+    defaults to warnings; [-v] shows info, [-vv] debug, [-q] silences. *)
+let setup_log ~style_renderer ~level =
+  Fmt_tty.setup_std_outputs ?style_renderer ();
+  Logs.set_level level;
+  Logs.set_reporter (Logs_fmt.reporter ())
+
 let cmd_run =
-  let term = Term.(const Blog.build $ const ()) in
+  let open Term.Syntax in
+  let term =
+    let+ style_renderer = Fmt_cli.style_renderer ()
+    and+ level = Logs_cli.level () in
+    setup_log ~style_renderer ~level;
+    Blog.build ()
+  in
   let info =
     let doc = "Compile website" in
     Cmd.info "run" ~doc

@@ -271,14 +271,9 @@ let create_blog ~dir ~proc_mgr ~errors config () =
          (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
   end
 
-let init () =
-  Logs.set_reporter (Logs_fmt.reporter ());
-  Logs.set_level (Some Logs.Debug)
-
 let build () =
   let open Result.Syntax in
   Eio_main.run @@ fun env ->
-  init ();
   let dir = Eio.Stdenv.cwd env in
   let proc_mgr = Eio.Stdenv.process_mgr env in
   let config_file = Source.config ~dir in
