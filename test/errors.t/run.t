@@ -5,7 +5,7 @@ built, and the build exits with an error.
   $ blogger run 2> log
   [1]
   $ grep -E '\[(WARNING|ERROR)\]' log | sort
-  blogger: [ERROR] blog/posts/bad-date.md: invalid date "yesterday": expected RFC 3339, e.g. 2024-01-31T12:00:00+00:00
+  blogger: [ERROR] blog/posts/bad-date.md: invalid date "yesterday": expected RFC 3339 datetime (e.g. 2024-01-31T12:00:00+00:00) or plain date (2024-01-31)
   blogger: [ERROR] build failed with 9 error(s)
   blogger: [ERROR] pages/bad-page-template.md: templates/index.html: template error line 3, col 1, token
   blogger: [ERROR] pages/bad-yaml.md: invalid front matter: error calling parser: did not find expected ',' or ']' character 0 position 0 returned: 0
