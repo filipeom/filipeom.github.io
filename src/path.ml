@@ -1,7 +1,27 @@
 include Eio.Path
 
+(** The path relative to the directory it was built from, e.g.
+    ["blog/posts/hello.md"] for paths built from the working directory. *)
+let to_string ((_, path) : _ t) = path
+
+(** Raised by [load] with the path and a human-readable reason. *)
+exception Unreadable of string * string
+
+let load path =
+  match Eio.Path.load path with
+  | content -> content
+  | exception Eio.Io (err, _) ->
+    let reason =
+      match err with
+      | Eio.Fs.E (Not_found _) -> "no such file"
+      | Eio.Fs.E (Permission_denied _) -> "permission denied"
+      | err -> Fmt.str "%a" Eio.Exn.pp_err err
+    in
+    raise (Unreadable (to_string path, reason))
+
+(* Iterate over [dir] without opening it as a new directory capability, so the
+   paths given to [f] stay relative to the original root (better messages). *)
 let rec iter ?(recurse = false) dir f =
-  with_open_dir dir @@ fun dir ->
   let files = read_dir dir in
   Eio.Fiber.List.iter
     (fun file ->

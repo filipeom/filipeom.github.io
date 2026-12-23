@@ -1,7 +1,7 @@
 Copy the fixture with symlinks resolved: dune's sandbox symlinks dependencies,
 and Eio's [cwd] refuses to follow symlinks that leave it.
 
-  $ cp -RL fixture site && cd site
+  $ cp -RL fixture site && chmod -R u+w site && cd site
 
 Build the fixture site:
 
@@ -11,7 +11,7 @@ Warnings and errors (debug output is ignored, and sorted because pages are
 built concurrently):
 
   $ grep -E '\[(WARNING|ERROR)\]' log | sort
-  blogger: [WARNING] post has no date: <posts:undated.md>
+  blogger: [WARNING] blog/posts/undated.md: post has no date
 
 Generated files:
 
