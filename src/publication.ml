@@ -164,7 +164,12 @@ let of_entry (_, e) =
     (match kind with
      | "inproceedings" -> get_field e "booktitle"
      | "article" -> Bib.journal e
-     | "mastersthesis" | "phdthesis" -> get_field e "school"
+     | "phdthesis" -> (
+       (* [school] is a typed field of [Bib.Phdthesis], not an extra tag. *)
+       match e with
+       | Bib.Phdthesis (t, _) -> Some (Bib.Phdthesis.school t)
+       | _ -> get_field e "school" )
+     | "mastersthesis" -> get_field e "school"
      | _ -> Bib.journal e)
     |> Option.map clean
   in

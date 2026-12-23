@@ -85,7 +85,7 @@ Pages:
   </ul>
   <ul>
   
-  <li><em>A Thesis</em>. <strong>Jane Doe</strong>.</li>
+  <li><em>A Thesis</em>. <strong>Jane Doe</strong>. PhD Thesis, Some University (2025).</li>
   
   </ul>
   </main>
