@@ -20,7 +20,7 @@ let exitcode =
     match result with
     | Ok () -> Cmd.Exit.ok
     | Error (`Msg e) ->
-      Logs.debug (fun m -> m "%s" e);
+      Logs.err (fun m -> m "%s" e);
       1
   end
   | Error e -> begin
