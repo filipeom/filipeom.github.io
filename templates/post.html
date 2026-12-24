@@ -1,0 +1,7 @@
+{%- if page_title -%}
+<h1>{{ page_title }}</h1>
+{%- if description -%}
+<p><em>{{ description }}</em></p>
+{%- endif -%}
+{%- endif -%}
+{%- autoescape false -%} {{ content }} {%- endautoescape -%}

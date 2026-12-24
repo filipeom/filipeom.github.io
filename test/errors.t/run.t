@@ -13,7 +13,7 @@ built, and the build exits with an error.
   blogger: [ERROR] pages/no-layout.md: a page must define a layout
   blogger: [ERROR] pages/not-a-mapping.md: front matter must be a YAML mapping
   blogger: [ERROR] pages/publications.md: data/papers.bib: no such file
-  blogger: [ERROR] pages/unknown-layout.md: unknown layout: fancy
+  blogger: [ERROR] pages/unknown-layout.md: templates/fancy.html: no such file
   blogger: [ERROR] pages/unterminated.md: unterminated front matter (missing closing "---")
 
 Pages without errors are generated, and the blog index only lists good posts:

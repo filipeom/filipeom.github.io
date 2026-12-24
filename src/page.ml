@@ -1,75 +1,27 @@
-module Base = struct
-  type t =
-    { page_title : string option
-    ; description : string option
-    }
-  [@@deriving make, show, yaml ~skip_unknown]
-
-  let models page =
-    Jingoo_build.Types.
-      [ ("layout", string "base")
-      ; ("page_title", option string page.page_title)
-      ; ("description", option string page.description)
-      ]
-end
-
-module Index = struct
-  type t =
-    { page_title : string option
-    ; description : string option
-    ; profile_photo : string option
-    }
-  [@@deriving make, show, yaml ~skip_unknown]
-
-  let models page =
-    Jingoo_build.Types.
-      [ ("layout", string "index")
-      ; ("page_title", option string page.page_title)
-      ; ("description", option string page.description)
-      ; ("profile_photo", option string page.profile_photo)
-      ]
-end
-
-module Post = struct
-  type t =
-    { page_title : string option
-    ; description : string option
-    ; summary : string option
-    ; date : Datetime.t option
-    }
-  [@@deriving make, show, yaml ~skip_unknown]
-
-  let models page =
-    Jingoo_build.Types.
-      [ ("layout", string "post")
-      ; ("page_title", option string page.page_title)
-      ; ("description", option string page.description)
-      ; ("summary", option string page.summary)
-      ; ("date", option ptime page.date)
-      ]
-end
-
-module Publications = struct
-  type t =
-    { page_title : string option
-    ; description : string option
-    }
-  [@@deriving make, show, yaml ~skip_unknown]
-
-  let models page =
-    Jingoo_build.Types.
-      [ ("layout", string "publications")
-      ; ("page_title", option string page.page_title)
-      ; ("description", option string page.description)
-      ]
-end
+(** A page is its front matter: a [layout] naming the template to render, an
+    optional [date] (the one field the generator itself interprets, besides
+    [template] which is read in [Blog]), and every other field passed to
+    templates as-is. *)
 
 type t =
-  | Base of Base.t
-  | Index of Index.t
-  | Post of Post.t
-  | Publications of Publications.t
-[@@deriving show]
+  { layout : string
+  ; date : Datetime.t option
+  ; fields : (string * Yaml.value) list
+  }
+
+let layout page = page.layout
+
+let date page = page.date
+
+let valid_layout layout =
+  layout <> ""
+  && String.for_all
+       (fun c ->
+         ('A' <= c && c <= 'Z')
+         || ('a' <= c && c <= 'z')
+         || ('0' <= c && c <= '9')
+         || c = '_' || c = '-' )
+       layout
 
 let of_yaml yaml =
   let open Result.Syntax in
@@ -79,29 +31,47 @@ let of_yaml yaml =
     | `Null -> Error (`Msg "missing front matter (a page must define a layout)")
     | _ -> Error (`Msg "front matter must be a YAML mapping")
   in
-  match layout with
-  | None -> Error (`Msg "a page must define a layout")
-  | Some (`String "base") ->
-    let+ page = Base.of_yaml yaml in
-    Base page
-  | Some (`String "index") ->
-    let+ page = Index.of_yaml yaml in
-    Index page
-  | Some (`String "post") ->
-    let+ page = Post.of_yaml yaml in
-    Post page
-  | Some (`String "publications") ->
-    let+ page = Publications.of_yaml yaml in
-    Publications page
-  | Some unknown -> Error (`Msg (Fmt.str "unknown layout: %a" Yaml.pp unknown))
+  let* layout =
+    match layout with
+    | None -> Error (`Msg "a page must define a layout")
+    | Some (`String layout) when valid_layout layout -> Ok layout
+    | Some (`String layout) ->
+      Error (`Msg (Fmt.str "invalid layout name %S" layout))
+    | Some unknown ->
+      Error (`Msg (Fmt.str "layout must be a string: %a" Yaml.pp unknown))
+  in
+  let fields = match yaml with `O fields -> fields | _ -> [] in
+  let* date =
+    match List.assoc_opt "date" fields with
+    | None -> Ok None
+    | Some value -> Result.map Option.some (Datetime.of_yaml value)
+  in
+  Ok { layout; date; fields }
 
-let get_template = function
-  | Base _ | Post _ | Publications _ -> "base.html"
-  | Index _ -> "index.html"
+(** The template rendering [layout] is [templates/<layout>.html]. *)
+let get_template page = page.layout ^ ".html"
 
+let rec yaml_model = function
+  | `Null -> Jingoo.Jg_types.Tnull
+  | `Bool b -> Jingoo.Jg_types.Tbool b
+  | `Float f -> Jingoo.Jg_types.Tfloat f
+  | `String s -> Jingoo.Jg_types.Tstr s
+  | `A values -> Jingoo.Jg_types.Tlist (List.map yaml_model values)
+  | `O fields ->
+    Jingoo.Jg_types.Tobj
+      (List.map (fun (key, value) -> (key, yaml_model value)) fields)
+
+(** All front matter as template variables. [layout] is included, and [date] is
+    rendered as [YYYY-MM-DD] instead of the raw front-matter string. Absent keys
+    are simply undefined in templates. *)
 let models page =
-  match page with
-  | Base page -> Base.models page
-  | Index page -> Index.models page
-  | Post page -> Post.models page
-  | Publications page -> Publications.models page
+  let open Jingoo_build.Types in
+  let fields =
+    page.fields
+    |> List.filter (fun (key, _) -> key <> "layout" && key <> "date")
+    |> List.map (fun (key, value) -> (key, yaml_model value))
+  in
+  let date_model =
+    match page.date with None -> [] | Some date -> [ ("date", ptime date) ]
+  in
+  ("layout", string page.layout) :: (fields @ date_model)

@@ -208,9 +208,9 @@ let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
   in_file file @@ fun () ->
   let* page_data, templating, html_content = process_markdown ~proc_mgr file in
   let* extra_models =
-    match page_data with
-    | Page.Publications _ -> publications_models ~dir config
-    | _ -> Ok []
+    if Page.layout page_data = "publications" then
+      publications_models ~dir config
+    else Ok []
   in
   let html_content =
     render_body config page_data ~template:templating extra_models html_content
@@ -232,7 +232,7 @@ let create_pages ~dir ~output ~proc_mgr ~errors config () =
       ignore
         (Errors.report errors (create_page ~dir ~output ~proc_mgr config path))
 
-let post_date = function Page.Post p -> p.date | _ -> None
+let post_date page = Page.date page
 
 let create_posts ~dir ~proc_mgr ~errors ~target_dir config =
   let posts = ref [] in
