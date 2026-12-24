@@ -4,4 +4,7 @@
 <p><em>{{ description }}</em></p>
 {%- endif -%}
 {%- endif -%}
+{%- if date -%}
+<time>{{ date }}</time>
+{%- endif -%}
 {%- autoescape false -%} {{ content }} {%- endautoescape -%}
