@@ -22,12 +22,36 @@ type nav_item =
   }
 [@@deriving make, show, yaml ~skip_unknown]
 
+(** How a collection's items are ordered. *)
+type sort =
+  | Date_desc
+  | Date_asc
+  | Title
+[@@deriving show]
+
+let sort_of_yaml = function
+  | `String "date_desc" -> Ok Date_desc
+  | `String "date_asc" -> Ok Date_asc
+  | `String "title" -> Ok Title
+  | `String s ->
+    Error
+      (`Msg
+         (Fmt.str
+            "unknown collection sort %S (expected date_desc, date_asc or title)"
+            s ) )
+  | _ -> Error (`Msg "collection sort must be a string")
+
+let sort_to_yaml = function
+  | Date_desc -> `String "date_desc"
+  | Date_asc -> `String "date_asc"
+  | Title -> `String "title"
+
 type collection =
   { name : string
   ; dir : string
   ; index : string option
   ; url : string
-  ; sort : string [@default "date_desc"]
+  ; sort : sort [@default Date_desc]
   ; feed : bool [@default false]
   }
 [@@deriving make, show, yaml ~skip_unknown]
@@ -112,22 +136,6 @@ let from_file file =
   let content = Path.load file in
   let* yaml = Yaml.of_string content in
   let* core = core_of_yaml yaml in
-  let* () =
-    match
-      List.find_opt
-        (fun collection ->
-          not (List.mem collection.sort [ "date_desc"; "date_asc"; "title" ]) )
-        core.collections
-    with
-    | None -> Ok ()
-    | Some collection ->
-      Error
-        (`Msg
-           (Fmt.str
-              "collection %S: unknown sort %S (expected date_desc, date_asc or \
-               title)"
-              collection.name collection.sort ) )
-  in
   let* params =
     match Yaml.Util.find "params" yaml with
     | Ok None -> Ok []

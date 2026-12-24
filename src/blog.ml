@@ -305,15 +305,15 @@ let sort_items sort items =
     | None, None -> 0
   in
   match sort with
-  | "date_asc" -> List.stable_sort (by_date true) items
-  | "title" ->
+  | Config.Date_asc -> List.stable_sort (by_date true) items
+  | Config.Title ->
     List.stable_sort
       (fun (a, _, _, _) (b, _, _, _) ->
         String.compare
           (String.lowercase_ascii (Page.title a))
           (String.lowercase_ascii (Page.title b)) )
       items
-  | _ -> List.stable_sort (by_date false) items
+  | Config.Date_desc -> List.stable_sort (by_date false) items
 
 (** A URL prefix with a leading and a trailing slash: ["/blog/"]. *)
 let normalize_url_prefix url =
@@ -463,7 +463,7 @@ let build_collection ctx collection =
         with
         | None -> ()
         | Some (page_data, target_file, html_content) ->
-          if sort <> "title" && post_date page_data = None then
+          if sort <> Config.Title && post_date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
           let rel_html =
             Filename.remove_extension (Source.rel_path ~root:items_dir path)
