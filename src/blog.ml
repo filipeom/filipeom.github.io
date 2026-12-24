@@ -245,20 +245,22 @@ let load_data ~dir config errors =
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
-let create_page ctx ?root ?target_dir file =
+(** The single page pipeline: Markdown -> body template -> layout -> document,
+    written under [into] preserving the path relative to [root]. [extra_models]
+    carries caller-specific template variables (e.g. a collection's items for
+    its index page). Returns the page, its target file, and its rendered body
+    HTML. *)
+let render_page ctx ~root ~into ~extra_models file =
   let open Result.Syntax in
-  let target_dir =
-    match target_dir with None -> ctx.output | Some target_dir -> target_dir
-  in
-  let root = Option.value root ~default:(Source.pages ~dir:ctx.dir) in
-  let target_file = Source.target_path ~root ~into:target_dir file in
+  let target_file = Source.target_path ~root ~into file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
   let* page_data, templating, html_content =
     process_markdown ~proc_mgr:ctx.proc_mgr file
   in
   let html_content =
-    render_body ctx.config page_data ~template:templating [] html_content
+    render_body ctx.config page_data ~template:templating extra_models
+      html_content
   in
   let content = render_content ~dir:ctx.dir ctx.config page_data html_content in
   let document = render_document ~dir:ctx.dir ctx.config content page_data in
@@ -270,6 +272,13 @@ let create_page ctx ?root ?target_dir file =
   Path.mkdirs ~exists_ok:true ~perm:0o755 parent;
   Path.save ~create:(`Or_truncate 0o644) target_file document;
   Ok (page_data, target_file, html_content)
+
+let create_page ctx ?root ?target_dir file =
+  let target_dir =
+    match target_dir with None -> ctx.output | Some target_dir -> target_dir
+  in
+  let root = Option.value root ~default:(Source.pages ~dir:ctx.dir) in
+  render_page ctx ~root ~into:target_dir ~extra_models:[] file
 
 let is_markdown path =
   let _, basename = Path.split path |> Option.get in
@@ -319,20 +328,11 @@ let normalize_url_prefix url =
   if String.ends_with ~suffix:"/" url then url else url ^ "/"
 
 let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
-  let open Result.Syntax in
   let config = ctx.config in
   let index_root =
     match Path.split index_file with
     | Some (parent, _) -> parent
     | None -> ctx.dir
-  in
-  let target_file =
-    Source.target_path ~root:index_root ~into:target_dir index_file
-  in
-  Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
-  in_file index_file @@ fun () ->
-  let+ page_data, templating, html_content =
-    process_markdown ~proc_mgr:ctx.proc_mgr index_file
   in
   let models =
     let open Jingoo_build.Types in
@@ -347,12 +347,8 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
       posts
   in
   let extra_models = Jingoo_build.Types.[ (name, list models) ] in
-  let html_content =
-    render_body config page_data ~template:templating extra_models html_content
-  in
-  let content = render_content ~dir:ctx.dir config page_data html_content in
-  let document = render_document ~dir:ctx.dir config content page_data in
-  Path.save ~create:(`Or_truncate 0o644) target_file document
+  Result.map ignore
+    (render_page ctx ~root:index_root ~into:target_dir ~extra_models index_file)
 
 let rfc3339_of_ptime time =
   let s = Ptime.to_rfc3339 time in
