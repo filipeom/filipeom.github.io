@@ -17,14 +17,20 @@ module Source = struct
   let rel_path ~root file =
     let root = Fpath.normalize (Fpath.v (Path.to_string root)) in
     let file = Fpath.normalize (Fpath.v (Path.to_string file)) in
-    Fpath.to_string (Fpath.relativize ~root file |> Option.get)
+    match Fpath.relativize ~root file with
+    | Some rel -> Ok (Fpath.to_string rel)
+    | None ->
+      Error
+        (`Msg
+           (Fmt.str "%s is not under %s" (Fpath.to_string file)
+              (Fpath.to_string root) ) )
 
   (** The output file for [file] under [into], preserving its path relative to
       [root]: [root/foo/bar.md] becomes [into/foo/bar.html]. *)
   let target_path ~root ~into file =
-    let rel = rel_path ~root file in
-    let rel = Filename.remove_extension rel ^ ".html" in
-    Path.(into / rel)
+    match rel_path ~root file with
+    | Ok rel -> Ok Path.(into / (Filename.remove_extension rel ^ ".html"))
+    | Error _ as error -> error
 end
 
 module Target = struct
@@ -212,8 +218,7 @@ let load_data_file (config : Config.t) file =
   | ".bib" ->
     let* pubs =
       Publication.of_string (Path.load file)
-      |> Result.map_error (fun msg ->
-        `Msg (Fmt.str "%s: %s" (Path.to_string file) msg) )
+      |> Result.map_error (fun msg -> `Msg msg)
     in
     let author_name = Option.value (Config.author_name config) ~default:"" in
     let base_url = Config.normalize_base (Config.base_url config) in
@@ -249,9 +254,9 @@ let load_data ~dir config errors =
     HTML. *)
 let render_page ctx ~root ~into ~extra_models file =
   let open Result.Syntax in
-  let target_file = Source.target_path ~root ~into file in
-  Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
+  let* target_file = Source.target_path ~root ~into file in
+  Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   let* page_data, html_content = process_markdown ~proc_mgr:ctx.proc_mgr file in
   let* html_content =
     render_body ctx.config page_data extra_models html_content
@@ -362,8 +367,12 @@ let create_feed ctx ~target_dir ~name ~url posts =
     Ok ()
   | site_url -> (
     let dated =
-      List.filter
-        (fun (page, _, _, _) -> Page.date page <> None && not (Page.draft page))
+      List.filter_map
+        (fun (page, _, rel_html, html) ->
+          match Page.date page with
+          | Some date when not (Page.draft page) ->
+            Some (page, date, rel_html, html)
+          | _ -> None )
         posts
     in
     match dated with
@@ -371,17 +380,13 @@ let create_feed ctx ~target_dir ~name ~url posts =
       Logs.warn (fun m ->
         m "collection %S: feed has no dated items, skipping feed" name );
       Ok ()
-    | _ ->
+    | (_, first_date, _, _) :: _ ->
       let abs path = site_url ^ Config.url_for config path in
       let newest =
         List.fold_left
-          (fun acc (page, _, _, _) ->
-            match (acc, Page.date page) with
-            | None, date -> date
-            | Some a, Some d -> Some (if Ptime.compare d a > 0 then d else a)
-            | Some a, None -> Some a )
-          None dated
-        |> Option.get
+          (fun acc (_, date, _, _) ->
+            if Ptime.compare date acc > 0 then date else acc )
+          first_date dated
       in
       let feed_title =
         Option.value (Config.site_title config) ~default:name
@@ -394,19 +399,22 @@ let create_feed ctx ~target_dir ~name ~url posts =
           Fmt.str "<author><name>%s</name></author>\n"
             (Publication.html_escape author)
       in
-      let entry_xml (page, _, rel_html, html) =
-        let date = Page.date page |> Option.get in
+      let entry_xml (page, date, rel_html, html) =
         let timestamp = rfc3339_of_ptime date in
         let item_url = abs (url ^ rel_html) |> Publication.html_escape in
         let title =
           match Page.title page with
-          | "" -> rel_html
-          | title -> title |> Publication.html_escape
+          | "" -> Publication.html_escape rel_html
+          | title -> Publication.html_escape title
         in
-        let summary =
-          Option.value (Page.summary page)
-            ~default:(Option.value (Page.description page) ~default:"")
-          |> Publication.html_escape
+        let summary_xml =
+          let summary =
+            Option.value (Page.summary page)
+              ~default:(Option.value (Page.description page) ~default:"")
+          in
+          if summary = "" then ""
+          else
+            Fmt.str "<summary>%s</summary>\n" (Publication.html_escape summary)
         in
         Fmt.str
           "<entry>\n\
@@ -415,10 +423,9 @@ let create_feed ctx ~target_dir ~name ~url posts =
            <link href=\"%s\"/>\n\
            <published>%s</published>\n\
            <updated>%s</updated>\n\
-           <summary>%s</summary>\n\
-           <content type=\"html\">%s</content>\n\
+           %s<content type=\"html\">%s</content>\n\
            </entry>\n"
-          title item_url item_url timestamp timestamp summary
+          title item_url item_url timestamp timestamp summary_xml
           (Publication.html_escape html)
       in
       let feed_url = abs url |> Publication.html_escape in
@@ -462,8 +469,13 @@ let build_collection ctx collection =
           if sort <> Config.Title && Page.date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
           let rel_html =
-            Filename.remove_extension (Source.rel_path ~root:items_dir path)
-            ^ ".html"
+            match Source.rel_path ~root:items_dir path with
+            | Ok rel -> Filename.remove_extension rel ^ ".html"
+            | Error _ ->
+              (* unreachable: [create_page] just relativized the same pair *)
+              Filename.remove_extension
+                (Filename.basename (Path.to_string path))
+              ^ ".html"
           in
           items := (page_data, target_file, rel_html, html_content) :: !items );
   let posts = sort_items sort !items in
@@ -482,16 +494,27 @@ let build_collection ctx collection =
 (** Ask on stderr whether to delete the contents of [output]; only an explicit
     "y"/"yes" confirms. EOF (no terminal) counts as no. *)
 let confirm_clean env output =
-  Logs.app (fun m ->
-    m "Clean output directory %S? Existing contents will be deleted. [y/N] "
-      output );
-  let buf_read = Eio.Buf_read.of_flow ~max_size:4096 (Eio.Stdenv.stdin env) in
-  let answer = try Eio.Buf_read.line buf_read with End_of_file -> "" in
-  match String.lowercase_ascii (String.trim answer) with
-  | "y" | "yes" -> Ok ()
-  | _ ->
+  if Logs.level () = None then
+    (* The prompt is a log message: at [None] (quiet) it would be invisible
+       while we block waiting for an answer that makes no sense. *)
     Error
-      (`Msg "aborted: output cleaning not confirmed (use -y to skip the prompt)")
+      (`Msg
+         "aborted: --clean needs confirmation but logging is quiet (-q); use \
+          -y to skip the prompt" )
+  else begin
+    Logs.app (fun m ->
+      m "Clean output directory %S? Existing contents will be deleted. [y/N] "
+        output );
+    let buf_read = Eio.Buf_read.of_flow ~max_size:4096 (Eio.Stdenv.stdin env) in
+    let answer = try Eio.Buf_read.line buf_read with End_of_file -> "" in
+    match String.lowercase_ascii (String.trim answer) with
+    | "y" | "yes" -> Ok ()
+    | _ ->
+      Error
+        (`Msg
+           "aborted: output cleaning not confirmed (use -y to skip the prompt)"
+        )
+  end
 
 let build ~output ~clean ~assume_yes =
   let open Result.Syntax in

@@ -27,7 +27,7 @@ let rec iter ?(recurse = false) dir f =
     (fun file ->
       let path = dir / file in
       f path;
-      if recurse && Eio.Path.is_directory path then iter path f )
+      if recurse && kind ~follow:false path = `Directory then iter path f )
     files
 
 (** Remove [path] recursively. Symlinks are unlinked themselves, never followed,
