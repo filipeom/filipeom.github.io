@@ -144,12 +144,21 @@ let in_file file f =
   | exception Jingoo.Jg_types.SyntaxError msg -> prefixed (template_error msg)
   | exception exn -> prefixed (Printexc.to_string exn)
 
+(** Render [source] as a Jingoo template. Jingoo raises [SyntaxError]; convert
+    it to an [Error] here so callers stay in the [Result] world and add their
+    own filename context (a template file, or [in_file]'s page prefix). *)
+let jingoo_render ~models source =
+  match Jingoo.Jg_template.from_string ~models source with
+  | rendered -> Ok rendered
+  | exception Jingoo.Jg_types.SyntaxError msg ->
+    Error (`Msg (template_error msg))
+
 (** Render a template file, naming it in syntax errors. *)
 let render_template ~models template_file =
   let source = Path.load template_file in
-  try Jingoo.Jg_template.from_string ~models source
-  with Jingoo.Jg_types.SyntaxError msg ->
-    Fmt.failwith "%s: %s" (Path.to_string template_file) (template_error msg)
+  jingoo_render ~models source
+  |> Result.map_error (fun (`Msg msg) ->
+    `Msg (Fmt.str "%s: %s" (Path.to_string template_file) msg) )
 
 let process_markdown ~proc_mgr file =
   let open Result.Syntax in
@@ -162,33 +171,36 @@ let process_markdown ~proc_mgr file =
   in
   Ok (page_data, Cmarkit_html.of_doc ~safe:false doc)
 
-let render_content ~dir config page_data html_content =
+(** Render [content] through [templates/<template>] with the page and config
+    models. Both the layout ([render_content]) and the document wrapper
+    ([render_document]) are this, differing only in [template]. *)
+let render_layout ~dir ~template config page_data content =
   let open Jingoo_build.Types in
-  let page_models = Page.models page_data in
   let models =
-    ("content", string html_content) :: (Config.models config @ page_models)
+    ("content", string content) :: (Config.models config @ Page.models page_data)
   in
-  let template_file = Source.template ~dir (Page.get_template page_data) in
-  render_template ~models template_file
+  render_template ~models (Source.template ~dir template)
+
+let render_content ~dir config page_data html_content =
+  render_layout ~dir
+    ~template:(Page.get_template page_data)
+    config page_data html_content
 
 let render_document ~dir config content page_data =
-  let open Jingoo_build.Types in
-  let page_models = Page.models page_data in
-  let models =
-    (("content", string content) :: Config.models config) @ page_models
-  in
-  let template_file = Source.template ~dir "document.html" in
-  render_template ~models template_file
+  render_layout ~dir ~template:"document.html" config page_data content
 
 (** Render a page body (already converted to HTML) as a template, unless the
     page opted out with [template: false]. [extra_models] carries
     page-kind-specific variables ([posts], ...) and takes precedence over the
     page and config models. *)
 let render_body config page_data extra_models html =
-  if not (Page.templating page_data) then html
+  if not (Page.templating page_data) then Ok html
   else
     let models = extra_models @ Config.models config @ Page.models page_data in
-    Jingoo.Jg_template.from_string ~models html
+    jingoo_render ~models html
+
+(** Extensions loaded from [data/] ([load_data] filters by this list). *)
+let data_extensions = [ ".bib"; ".yaml"; ".yml"; ".json" ]
 
 (** Load one supported file from [data/] as a [data.<name>] model: [.bib] files
     become publication models, [.yaml]/[.yml]/[.json] parse as generic values.
@@ -214,7 +226,8 @@ let load_data_file (config : Config.t) file =
   | ".yaml" | ".yml" | ".json" ->
     let* value = Yaml.of_string (Path.load file) in
     Ok (name, Jingoo_build.Types.yaml value)
-  | _ -> assert false (* filtered out by [load_data] *)
+  | extension ->
+    Error (`Msg (Fmt.str "unsupported data file extension %S" extension))
 
 (** Load every file in [data/] (see [load_data_file]), reporting problems per
     file and carrying on with the rest. *)
@@ -227,9 +240,7 @@ let load_data ~dir config errors =
     |> List.filter Path.is_file
     |> List.filter (fun file ->
       let _, basename = Path.split file |> Option.get in
-      List.mem
-        (Filename.extension basename)
-        [ ".bib"; ".yaml"; ".yml"; ".json" ] )
+      List.mem (Filename.extension basename) data_extensions )
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
@@ -244,11 +255,13 @@ let render_page ctx ~root ~into ~extra_models file =
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
   let* page_data, html_content = process_markdown ~proc_mgr:ctx.proc_mgr file in
-  let html_content =
+  let* html_content =
     render_body ctx.config page_data extra_models html_content
   in
-  let content = render_content ~dir:ctx.dir ctx.config page_data html_content in
-  let document = render_document ~dir:ctx.dir ctx.config content page_data in
+  let* content =
+    render_content ~dir:ctx.dir ctx.config page_data html_content
+  in
+  let* document = render_document ~dir:ctx.dir ctx.config content page_data in
   let parent =
     match Path.split target_file with
     | Some (parent, _) -> parent
