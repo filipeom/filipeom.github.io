@@ -1,5 +1,5 @@
 ---
-layout: publications
+layout: base
 ---
 
 No data/papers.bib exists.

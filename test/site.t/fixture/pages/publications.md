@@ -1,5 +1,5 @@
 ---
-layout: publications
+layout: base
 page_title: Publications
 ---
 
