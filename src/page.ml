@@ -11,8 +11,6 @@ type t =
   ; fields : (string * Yaml.value) list
   }
 
-let layout page = page.layout
-
 let date page = page.date
 
 let templating page = page.templating

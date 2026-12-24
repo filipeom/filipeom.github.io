@@ -1,6 +1,4 @@
 module Source = struct
-  let source_root = Fpath.v "."
-
   let ( / ) = Fpath.( / )
 
   let assets ~dir = Path.(dir / "assets")
@@ -289,14 +287,12 @@ let create_pages ctx () =
     if is_markdown path then
       ignore (Errors.report ctx.errors (create_page ctx path))
 
-let post_date page = Page.date page
-
 (** Sort collection items. Date sorts put undated items last; [title] sorts by
     [page_title], case-insensitively. *)
 let sort_items sort items =
   let by_date ascending (a, _, _, _) (b, _, _, _) =
-    let da = post_date a |> Option.map Ptime.to_float_s in
-    let db = post_date b |> Option.map Ptime.to_float_s in
+    let da = Page.date a |> Option.map Ptime.to_float_s in
+    let db = Page.date b |> Option.map Ptime.to_float_s in
     match (da, db) with
     | Some da, Some db ->
       if ascending then Float.compare da db else Float.compare db da
@@ -367,7 +363,7 @@ let create_feed ctx ~target_dir ~name ~url posts =
   | site_url -> (
     let dated =
       List.filter
-        (fun (page, _, _, _) -> post_date page <> None && not (Page.draft page))
+        (fun (page, _, _, _) -> Page.date page <> None && not (Page.draft page))
         posts
     in
     match dated with
@@ -380,7 +376,7 @@ let create_feed ctx ~target_dir ~name ~url posts =
       let newest =
         List.fold_left
           (fun acc (page, _, _, _) ->
-            match (acc, post_date page) with
+            match (acc, Page.date page) with
             | None, date -> date
             | Some a, Some d -> Some (if Ptime.compare d a > 0 then d else a)
             | Some a, None -> Some a )
@@ -399,7 +395,7 @@ let create_feed ctx ~target_dir ~name ~url posts =
             (Publication.html_escape author)
       in
       let entry_xml (page, _, rel_html, html) =
-        let date = post_date page |> Option.get in
+        let date = Page.date page |> Option.get in
         let timestamp = rfc3339_of_ptime date in
         let item_url = abs (url ^ rel_html) |> Publication.html_escape in
         let title =
@@ -463,7 +459,7 @@ let build_collection ctx collection =
         with
         | None -> ()
         | Some (page_data, target_file, html_content) ->
-          if sort <> Config.Title && post_date page_data = None then
+          if sort <> Config.Title && Page.date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
           let rel_html =
             Filename.remove_extension (Source.rel_path ~root:items_dir path)
