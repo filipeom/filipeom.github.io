@@ -22,16 +22,19 @@ module Source = struct
 end
 
 module Target = struct
-  let build_dir ~dir = Path.(dir / "_build")
-
-  let site ~dir = Path.(build_dir ~dir / "_html")
+  (** The output directory (site root), resolved against [dir] unless [output]
+      is absolute, in which case it is resolved against the root filesystem [fs]
+      (the sandboxed [dir] cannot leave the project). *)
+  let site ~fs ~dir ~output =
+    if Fpath.is_abs (Fpath.v output) then Path.(fs / output)
+    else Path.(dir / output)
 end
 
-let create_assets ~dir () =
+let create_assets ~dir ~output () =
   Path.iter (Source.assets ~dir) @@ fun curr_dir ->
   match Path.split curr_dir with
   | Some (_, basename) ->
-    let new_dir = Path.(Target.site ~dir / basename) in
+    let new_dir = Path.(output / basename) in
     Logs.debug (fun m ->
       m "Copying assets: %a -> %a" Path.pp curr_dir Path.pp new_dir );
     Path.mkdirs ~exists_ok:true ~perm:0o755 new_dir;
@@ -174,12 +177,10 @@ let inject_publications ~dir (config : Config.t) html_content =
   let models = Publication.models ~author_name ~base_url pubs in
   Ok (Jingoo.Jg_template.from_string ~models html_content)
 
-let create_page ~dir ~proc_mgr ?target_dir (config : Config.t) file =
+let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
   let open Result.Syntax in
   let target_dir =
-    match target_dir with
-    | None -> Target.site ~dir
-    | Some target_dir -> target_dir
+    match target_dir with None -> output | Some target_dir -> target_dir
   in
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
@@ -199,12 +200,13 @@ let is_markdown path =
   let _, basename = Path.split path |> Option.get in
   Path.is_file path && Filename.check_suffix basename "md"
 
-let create_pages ~dir ~proc_mgr ~errors config () =
+let create_pages ~dir ~output ~proc_mgr ~errors config () =
   let pages = Source.pages ~dir in
   if Path.is_directory pages then
     Path.iter pages @@ fun path ->
     if is_markdown path then
-      ignore (Errors.report errors (create_page ~dir ~proc_mgr config path))
+      ignore
+        (Errors.report errors (create_page ~dir ~output ~proc_mgr config path))
 
 let post_date = function Page.Post p -> p.date | _ -> None
 
@@ -216,7 +218,8 @@ let create_posts ~dir ~proc_mgr ~errors ~target_dir config =
       if is_markdown path then
         match
           Errors.report errors
-            (create_page ~dir ~proc_mgr ~target_dir config path)
+            (create_page ~dir ~output:target_dir ~proc_mgr ~target_dir config
+               path )
         with
         | None -> ()
         | Some ((page_data, _) as post) ->
@@ -261,9 +264,9 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document
 
-let create_blog ~dir ~proc_mgr ~errors config () =
+let create_blog ~dir ~output ~proc_mgr ~errors config () =
   if Path.is_directory Path.(dir / "blog") then begin
-    let target_dir = Path.(Target.site ~dir / "blog") in
+    let target_dir = Path.(output / "blog") in
     Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
     let posts = create_posts ~dir ~proc_mgr ~errors ~target_dir config in
     ignore
@@ -271,26 +274,28 @@ let create_blog ~dir ~proc_mgr ~errors config () =
          (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
   end
 
-let build () =
+let build ~output =
   let open Result.Syntax in
   Eio_main.run @@ fun env ->
   let dir = Eio.Stdenv.cwd env in
+  let output = Target.site ~fs:(Eio.Stdenv.fs env) ~dir ~output in
   let proc_mgr = Eio.Stdenv.process_mgr env in
   let config_file = Source.config ~dir in
   let* config = in_file config_file @@ fun () -> Config.from_file config_file in
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   let errors = Errors.create () in
-  Path.mkdirs ~exists_ok:true ~perm:0o755 (Target.site ~dir);
+  Path.mkdirs ~exists_ok:true ~perm:0o755 output;
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
       ignore
         (Errors.report errors
-           (in_file (Source.assets ~dir) @@ fun () -> Ok (create_assets ~dir ())) )
+           ( in_file (Source.assets ~dir) @@ fun () ->
+             Ok (create_assets ~dir ~output ()) ) )
   in
   Eio.Fiber.all
     [ assets
-    ; create_pages ~dir ~proc_mgr ~errors config
-    ; create_blog ~dir ~proc_mgr ~errors config
+    ; create_pages ~dir ~output ~proc_mgr ~errors config
+    ; create_blog ~dir ~output ~proc_mgr ~errors config
     ];
   match errors.count with
   | 0 -> Ok ()

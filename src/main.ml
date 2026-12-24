@@ -9,11 +9,16 @@ let setup_log ~style_renderer ~level =
 
 let cmd_run =
   let open Term.Syntax in
+  let output =
+    let doc = "Directory the generated site is written to." in
+    Arg.(value & opt string "_build/_html" & info [ "output" ] ~docv:"DIR" ~doc)
+  in
   let term =
     let+ style_renderer = Fmt_cli.style_renderer ()
-    and+ level = Logs_cli.level () in
+    and+ level = Logs_cli.level ()
+    and+ output in
     setup_log ~style_renderer ~level;
-    Blog.build ()
+    Blog.build ~output
   in
   let info =
     let doc = "Compile website" in
