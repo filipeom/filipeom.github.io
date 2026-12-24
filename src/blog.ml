@@ -30,11 +30,44 @@ module Target = struct
     else Path.(dir / output)
 end
 
-let create_assets ~dir ~output () =
-  Path.iter (Source.assets ~dir) @@ fun curr_dir ->
+(* Collapse the line breaks some libraries put in their error messages. *)
+let one_line msg =
+  String.split_on_char '\n' msg
+  |> List.map String.trim
+  |> List.filter (( <> ) "")
+  |> String.concat " "
+
+(** Per-build error collector. Fibers run on a single domain and never yield
+    between reading and updating [count], so a plain mutable field is enough. *)
+module Errors = struct
+  type t = { mutable count : int }
+
+  let create () = { count = 0 }
+
+  (** Log [Error]s and count them, so the build can carry on and report every
+      problem instead of stopping at the first one. *)
+  let report t = function
+    | Ok v -> Some v
+    | Error (`Msg msg) ->
+      t.count <- t.count + 1;
+      Logs.err (fun m -> m "%s" (one_line msg));
+      None
+end
+
+(** Everything a build step needs, created once in [build]. *)
+type ('dir_ty, 'output_ty, 'proc_ty) ctx =
+  { dir : 'dir_ty Path.t
+  ; output : 'output_ty Path.t
+  ; proc_mgr : 'proc_ty Eio.Process.mgr
+  ; errors : Errors.t
+  ; config : Config.t
+  }
+
+let create_assets ctx () =
+  Path.iter (Source.assets ~dir:ctx.dir) @@ fun curr_dir ->
   match Path.split curr_dir with
   | Some (_, basename) ->
-    let new_dir = Path.(output / basename) in
+    let new_dir = Path.(ctx.output / basename) in
     Logs.debug (fun m ->
       m "Copying assets: %a -> %a" Path.pp curr_dir Path.pp new_dir );
     Path.mkdirs ~exists_ok:true ~perm:0o755 new_dir;
@@ -81,30 +114,6 @@ let highlighter ~proc_mgr =
     | _ -> Mapper.default
   in
   Mapper.make ~block ()
-
-(** Collapse the line breaks some libraries put in their error messages. *)
-let one_line msg =
-  String.split_on_char '\n' msg
-  |> List.map String.trim
-  |> List.filter (( <> ) "")
-  |> String.concat " "
-
-(** Per-build error collector. Fibers run on a single domain and never yield
-    between reading and updating [count], so a plain mutable field is enough. *)
-module Errors = struct
-  type t = { mutable count : int }
-
-  let create () = { count = 0 }
-
-  (** Log [Error]s and count them, so the build can carry on and report every
-      problem instead of stopping at the first one. *)
-  let report t = function
-    | Ok v -> Some v
-    | Error (`Msg msg) ->
-      t.count <- t.count + 1;
-      Logs.err (fun m -> m "%s" (one_line msg));
-      None
-end
 
 let template_error msg =
   (* Jingoo reports e.g. "Error line 2, col 1, token endfor". *)
@@ -185,9 +194,9 @@ let render_body config page_data ~template:templating extra_models html =
     let models = extra_models @ Config.models config @ Page.models page_data in
     Jingoo.Jg_template.from_string ~models html
 
-(** Load one supported file from [data/] as a [data.<name>] model: [.bib]
-    files become publication models, [.yaml]/[.yml]/[.json] parse as generic
-    values. Callers filter out other extensions. *)
+(** Load one supported file from [data/] as a [data.<name>] model: [.bib] files
+    become publication models, [.yaml]/[.yml]/[.json] parse as generic values.
+    Callers filter out other extensions. *)
 let load_data_file (config : Config.t) file =
   let open Result.Syntax in
   let _, basename = Path.split file |> Option.get in
@@ -228,20 +237,22 @@ let load_data ~dir config errors =
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
-let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
+let create_page ctx ?target_dir file =
   let open Result.Syntax in
   let target_dir =
-    match target_dir with None -> output | Some target_dir -> target_dir
+    match target_dir with None -> ctx.output | Some target_dir -> target_dir
   in
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
-  let* page_data, templating, html_content = process_markdown ~proc_mgr file in
-  let html_content =
-    render_body config page_data ~template:templating [] html_content
+  let* page_data, templating, html_content =
+    process_markdown ~proc_mgr:ctx.proc_mgr file
   in
-  let content = render_content ~dir config page_data html_content in
-  let document = render_document ~dir config content page_data in
+  let html_content =
+    render_body ctx.config page_data ~template:templating [] html_content
+  in
+  let content = render_content ~dir:ctx.dir ctx.config page_data html_content in
+  let document = render_document ~dir:ctx.dir ctx.config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document;
   Ok (page_data, target_file)
 
@@ -249,27 +260,22 @@ let is_markdown path =
   let _, basename = Path.split path |> Option.get in
   Path.is_file path && Filename.check_suffix basename "md"
 
-let create_pages ~dir ~output ~proc_mgr ~errors config () =
-  let pages = Source.pages ~dir in
+let create_pages ctx () =
+  let pages = Source.pages ~dir:ctx.dir in
   if Path.is_directory pages then
     Path.iter pages @@ fun path ->
     if is_markdown path then
-      ignore
-        (Errors.report errors (create_page ~dir ~output ~proc_mgr config path))
+      ignore (Errors.report ctx.errors (create_page ctx path))
 
 let post_date page = Page.date page
 
-let create_posts ~dir ~proc_mgr ~errors ~target_dir config =
+let create_posts ctx ~target_dir =
   let posts = ref [] in
-  let posts_dir = Path.(dir / "blog" / "posts") in
+  let posts_dir = Path.(ctx.dir / "blog" / "posts") in
   if Path.is_directory posts_dir then
     Path.iter posts_dir (fun path ->
       if is_markdown path then
-        match
-          Errors.report errors
-            (create_page ~dir ~output:target_dir ~proc_mgr ~target_dir config
-               path )
-        with
+        match Errors.report ctx.errors (create_page ctx ~target_dir path) with
         | None -> ()
         | Some ((page_data, _) as post) ->
           if post_date page_data = None then
@@ -288,13 +294,14 @@ let create_posts ~dir ~proc_mgr ~errors ~target_dir config =
       | None, None -> 0 )
     !posts
 
-let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
+let create_blog_index ctx ~target_dir posts =
   let open Result.Syntax in
-  let blog_index = Path.(dir / "blog" / "index.md") in
+  let config = ctx.config in
+  let blog_index = Path.(ctx.dir / "blog" / "index.md") in
   let target_file = Source.as_html target_dir blog_index in
   in_file blog_index @@ fun () ->
   let+ page_data, templating, html_content =
-    process_markdown ~proc_mgr blog_index
+    process_markdown ~proc_mgr:ctx.proc_mgr blog_index
   in
   let models =
     let open Jingoo_build.Types in
@@ -313,18 +320,16 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
   let html_content =
     render_body config page_data ~template:templating extra_models html_content
   in
-  let content = render_content ~dir config page_data html_content in
-  let document = render_document ~dir config content page_data in
+  let content = render_content ~dir:ctx.dir config page_data html_content in
+  let document = render_document ~dir:ctx.dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document
 
-let create_blog ~dir ~output ~proc_mgr ~errors config () =
-  if Path.is_directory Path.(dir / "blog") then begin
-    let target_dir = Path.(output / "blog") in
+let create_blog ctx () =
+  if Path.is_directory Path.(ctx.dir / "blog") then begin
+    let target_dir = Path.(ctx.output / "blog") in
     Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
-    let posts = create_posts ~dir ~proc_mgr ~errors ~target_dir config in
-    ignore
-      (Errors.report errors
-         (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
+    let posts = create_posts ctx ~target_dir in
+    ignore (Errors.report ctx.errors (create_blog_index ctx ~target_dir posts))
   end
 
 (** Ask on stderr whether to delete the contents of [output]; only an explicit
@@ -357,18 +362,14 @@ let build ~output ~clean ~assume_yes =
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   if clean && Path.is_directory output then Path.iter output Path.remove_all;
   Path.mkdirs ~exists_ok:true ~perm:0o755 output;
+  let ctx = { dir; output; proc_mgr; errors; config } in
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
       ignore
         (Errors.report errors
-           ( in_file (Source.assets ~dir) @@ fun () ->
-             Ok (create_assets ~dir ~output ()) ) )
+           (in_file (Source.assets ~dir) @@ fun () -> Ok (create_assets ctx ())) )
   in
-  Eio.Fiber.all
-    [ assets
-    ; create_pages ~dir ~output ~proc_mgr ~errors config
-    ; create_blog ~dir ~output ~proc_mgr ~errors config
-    ];
+  Eio.Fiber.all [ assets; create_pages ctx; create_blog ctx ];
   match errors.count with
   | 0 -> Ok ()
   | n -> Error (`Msg (Fmt.str "build failed with %d error(s)" n))
