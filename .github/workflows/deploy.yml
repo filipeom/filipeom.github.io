@@ -40,7 +40,7 @@ jobs:
         run: |
           opam exec -- dune build @all
           opam exec -- dune test
-          opam exec -- dune exec -- blogger run
+          opam exec -- dune exec -- blogger run -vv --output _build/_html --clean --yes
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
