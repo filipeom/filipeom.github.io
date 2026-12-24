@@ -2,7 +2,7 @@
 layout: post
 page_title: "Merry Christmas!"
 date: 2026-12-24
-draft: true
+draft: false
 ---
 
 <img

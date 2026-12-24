@@ -29,3 +29,4 @@ collections:
     dir: collections/blog/posts
     index: collections/blog/index.md
     url: /blog/
+    feed: true
