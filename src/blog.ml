@@ -151,28 +151,16 @@ let render_template ~models template_file =
   with Jingoo.Jg_types.SyntaxError msg ->
     Fmt.failwith "%s: %s" (Path.to_string template_file) (template_error msg)
 
-(** Whether the page body is rendered as a template: [true] by default, opt out
-    with [template: false] in the front matter (for pages that contain literal
-    template syntax, e.g. posts explaining it). *)
-let template_enabled meta =
-  match Yaml.Util.find "template" meta with
-  | Ok (Some (`Bool enabled)) -> Ok enabled
-  | Ok None -> Ok true
-  | Ok (Some _) -> Error (`Msg "front matter key \"template\" must be a boolean")
-  | Error _ ->
-    Ok true (* non-mapping front matter is rejected by Page.of_yaml *)
-
 let process_markdown ~proc_mgr file =
   let open Result.Syntax in
   let lines = Path.load file |> String.split_on_char '\n' in
   let* meta, content = Meta.parse lines in
   let* page_data = Page.of_yaml meta in
-  let* templating = template_enabled meta in
   let doc =
     Cmarkit.Doc.of_string ~strict:false ~heading_auto_ids:true content
     |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
   in
-  Ok (page_data, templating, Cmarkit_html.of_doc ~safe:false doc)
+  Ok (page_data, Cmarkit_html.of_doc ~safe:false doc)
 
 let render_content ~dir config page_data html_content =
   let open Jingoo_build.Types in
@@ -196,8 +184,8 @@ let render_document ~dir config content page_data =
     page opted out with [template: false]. [extra_models] carries
     page-kind-specific variables ([posts], ...) and takes precedence over the
     page and config models. *)
-let render_body config page_data ~template:templating extra_models html =
-  if not templating then html
+let render_body config page_data extra_models html =
+  if not (Page.templating page_data) then html
   else
     let models = extra_models @ Config.models config @ Page.models page_data in
     Jingoo.Jg_template.from_string ~models html
@@ -255,12 +243,9 @@ let render_page ctx ~root ~into ~extra_models file =
   let target_file = Source.target_path ~root ~into file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
-  let* page_data, templating, html_content =
-    process_markdown ~proc_mgr:ctx.proc_mgr file
-  in
+  let* page_data, html_content = process_markdown ~proc_mgr:ctx.proc_mgr file in
   let html_content =
-    render_body ctx.config page_data ~template:templating extra_models
-      html_content
+    render_body ctx.config page_data extra_models html_content
   in
   let content = render_content ~dir:ctx.dir ctx.config page_data html_content in
   let document = render_document ~dir:ctx.dir ctx.config content page_data in
@@ -293,11 +278,6 @@ let create_pages ctx () =
 
 let post_date page = Page.date page
 
-let page_title page =
-  match Page.field page "page_title" with
-  | Some (`String title) -> title
-  | _ -> ""
-
 (** Sort collection items. Date sorts put undated items last; [title] sorts by
     [page_title], case-insensitively. *)
 let sort_items sort items =
@@ -317,8 +297,8 @@ let sort_items sort items =
     List.stable_sort
       (fun (a, _, _, _) (b, _, _, _) ->
         String.compare
-          (String.lowercase_ascii (page_title a))
-          (String.lowercase_ascii (page_title b)) )
+          (String.lowercase_ascii (Page.title a))
+          (String.lowercase_ascii (Page.title b)) )
       items
   | _ -> List.stable_sort (by_date false) items
 
@@ -356,14 +336,6 @@ let rfc3339_of_ptime time =
     String.sub s 0 (String.length s - 6) ^ "Z"
   else s
 
-let field_string page key =
-  match Page.field page key with
-  | Some (`String value) -> Some value
-  | _ -> None
-
-let is_draft page =
-  match Page.field page "draft" with Some (`Bool true) -> true | _ -> false
-
 (** Write [atom.xml] for a collection into [target_dir]. Entries are the dated,
     non-draft items in collection order, with full HTML content. The feed
     timestamp is the newest entry date, so output is deterministic. Skipped
@@ -382,7 +354,7 @@ let create_feed ctx ~target_dir ~name ~url posts =
   | site_url -> (
     let dated =
       List.filter
-        (fun (page, _, _, _) -> post_date page <> None && not (is_draft page))
+        (fun (page, _, _, _) -> post_date page <> None && not (Page.draft page))
         posts
     in
     match dated with
@@ -418,18 +390,14 @@ let create_feed ctx ~target_dir ~name ~url posts =
         let timestamp = rfc3339_of_ptime date in
         let item_url = abs (url ^ rel_html) |> Publication.html_escape in
         let title =
-          match page_title page with
+          match Page.title page with
           | "" -> rel_html
           | title -> title |> Publication.html_escape
         in
         let summary =
-          match field_string page "summary" with
-          | Some summary -> summary
-          | None ->
-            ( match field_string page "description" with
-              | Some description -> description
-              | None -> "" )
-            |> Publication.html_escape
+          Option.value (Page.summary page)
+            ~default:(Option.value (Page.description page) ~default:"")
+          |> Publication.html_escape
         in
         Fmt.str
           "<entry>\n\

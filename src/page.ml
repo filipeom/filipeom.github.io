@@ -1,11 +1,13 @@
-(** A page is its front matter: a [layout] naming the template to render, an
-    optional [date] (the one field the generator itself interprets, besides
-    [template] which is read in [Blog]), and every other field passed to
+(** A page is its front matter: a [layout] naming the template to render, the
+    few fields the generator itself interprets ([date], [template], [draft] —
+    validated here, errors naming the key), and every other field passed to
     templates as-is. *)
 
 type t =
   { layout : string
   ; date : Datetime.t option
+  ; templating : bool
+  ; draft : bool
   ; fields : (string * Yaml.value) list
   }
 
@@ -13,8 +15,21 @@ let layout page = page.layout
 
 let date page = page.date
 
+let templating page = page.templating
+
+let draft page = page.draft
+
 (** A raw front-matter field by key, if present. *)
 let field page key = List.assoc_opt key page.fields
+
+let field_string page key =
+  match field page key with Some (`String value) -> Some value | _ -> None
+
+let title page = Option.value (field_string page "page_title") ~default:""
+
+let summary page = field_string page "summary"
+
+let description page = field_string page "description"
 
 let valid_layout layout =
   layout <> ""
@@ -49,7 +64,16 @@ let of_yaml yaml =
     | None -> Ok None
     | Some value -> Result.map Option.some (Datetime.of_yaml value)
   in
-  Ok { layout; date; fields }
+  let bool_key ~default key =
+    match List.assoc_opt key fields with
+    | None -> Ok default
+    | Some (`Bool value) -> Ok value
+    | Some _ ->
+      Error (`Msg (Fmt.str "front matter key %S must be a boolean" key))
+  in
+  let* templating = bool_key ~default:true "template" in
+  let* draft = bool_key ~default:false "draft" in
+  Ok { layout; date; templating; draft; fields }
 
 (** The template rendering [layout] is [templates/<layout>.html]. *)
 let get_template page = page.layout ^ ".html"
