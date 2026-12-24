@@ -22,10 +22,20 @@ type nav_item =
   }
 [@@deriving make, show, yaml ~skip_unknown]
 
+type collection =
+  { name : string
+  ; dir : string
+  ; index : string option
+  ; url : string
+  ; sort : string [@default "date_desc"]
+  }
+[@@deriving make, show, yaml ~skip_unknown]
+
 type core =
   { author : author
   ; site : site option
   ; nav : nav_item list [@default []]
+  ; collections : collection list [@default []]
   }
 [@@deriving make, show, yaml ~skip_unknown]
 
@@ -92,6 +102,22 @@ let from_file file =
   let content = Path.load file in
   let* yaml = Yaml.of_string content in
   let* core = core_of_yaml yaml in
+  let* () =
+    match
+      List.find_opt
+        (fun collection ->
+          not (List.mem collection.sort [ "date_desc"; "date_asc"; "title" ]) )
+        core.collections
+    with
+    | None -> Ok ()
+    | Some collection ->
+      Error
+        (`Msg
+           (Fmt.str
+              "collection %S: unknown sort %S (expected date_desc, date_asc or \
+               title)"
+              collection.name collection.sort ) )
+  in
   let* params =
     match Yaml.Util.find "params" yaml with
     | Ok None -> Ok []

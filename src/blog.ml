@@ -269,39 +269,48 @@ let create_pages ctx () =
 
 let post_date page = Page.date page
 
-let create_posts ctx ~target_dir =
-  let posts = ref [] in
-  let posts_dir = Path.(ctx.dir / "blog" / "posts") in
-  if Path.is_directory posts_dir then
-    Path.iter posts_dir (fun path ->
-      if is_markdown path then
-        match Errors.report ctx.errors (create_page ctx ~target_dir path) with
-        | None -> ()
-        | Some ((page_data, _) as post) ->
-          if post_date page_data = None then
-            Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
-          posts := post :: !posts );
-  (* Sort most recent first; undated posts go to the bottom. *)
-  List.stable_sort
-    (fun (a, _) (b, _) ->
-      match
-        ( post_date a |> Option.map Ptime.to_float_s
-        , post_date b |> Option.map Ptime.to_float_s )
-      with
-      | Some da, Some db -> Float.compare db da
-      | Some _, None -> -1
-      | None, Some _ -> 1
-      | None, None -> 0 )
-    !posts
+let page_title page =
+  match Page.field page "page_title" with
+  | Some (`String title) -> title
+  | _ -> ""
 
-let create_blog_index ctx ~target_dir posts =
+(** Sort collection items. Date sorts put undated items last; [title] sorts by
+    [page_title], case-insensitively. *)
+let sort_items sort items =
+  let by_date ascending (a, _) (b, _) =
+    let da = post_date a |> Option.map Ptime.to_float_s in
+    let db = post_date b |> Option.map Ptime.to_float_s in
+    match (da, db) with
+    | Some da, Some db ->
+      if ascending then Float.compare da db else Float.compare db da
+    | Some _, None -> -1
+    | None, Some _ -> 1
+    | None, None -> 0
+  in
+  match sort with
+  | "date_asc" -> List.stable_sort (by_date true) items
+  | "title" ->
+    List.stable_sort
+      (fun (a, _) (b, _) ->
+        String.compare
+          (String.lowercase_ascii (page_title a))
+          (String.lowercase_ascii (page_title b)) )
+      items
+  | _ -> List.stable_sort (by_date false) items
+
+(** A URL prefix with a leading and a trailing slash: ["/blog/"]. *)
+let normalize_url_prefix url =
+  let url = if String.starts_with ~prefix:"/" url then url else "/" ^ url in
+  if String.ends_with ~suffix:"/" url then url else url ^ "/"
+
+let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
   let open Result.Syntax in
   let config = ctx.config in
-  let blog_index = Path.(ctx.dir / "blog" / "index.md") in
-  let target_file = Source.as_html target_dir blog_index in
-  in_file blog_index @@ fun () ->
+  let target_file = Source.as_html target_dir index_file in
+  Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
+  in_file index_file @@ fun () ->
   let+ page_data, templating, html_content =
-    process_markdown ~proc_mgr:ctx.proc_mgr blog_index
+    process_markdown ~proc_mgr:ctx.proc_mgr index_file
   in
   let models =
     let open Jingoo_build.Types in
@@ -310,13 +319,13 @@ let create_blog_index ctx ~target_dir posts =
         let page_models = Page.models page_data in
         let _, post_path = Path.split path |> Option.get in
         let page_models =
-          ("url", string (Config.url_for config ("/blog/" ^ post_path)))
+          ("url", string (Config.url_for config (url ^ post_path)))
           :: page_models
         in
         obj page_models )
       posts
   in
-  let extra_models = Jingoo_build.Types.[ ("posts", list models) ] in
+  let extra_models = Jingoo_build.Types.[ (name, list models) ] in
   let html_content =
     render_body config page_data ~template:templating extra_models html_content
   in
@@ -324,13 +333,36 @@ let create_blog_index ctx ~target_dir posts =
   let document = render_document ~dir:ctx.dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document
 
-let create_blog ctx () =
-  if Path.is_directory Path.(ctx.dir / "blog") then begin
-    let target_dir = Path.(ctx.output / "blog") in
-    Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
-    let posts = create_posts ctx ~target_dir in
-    ignore (Errors.report ctx.errors (create_blog_index ctx ~target_dir posts))
-  end
+(** Build one collection: every Markdown file in its [dir] (top level only for
+    now) into the output under its [url] prefix, then its [index] page with the
+    sorted items under [name]. *)
+let build_collection ctx collection =
+  let { Config.name; dir; index; url; sort } = collection in
+  let url = normalize_url_prefix url in
+  let rel_url = String.sub url 1 (String.length url - 1) in
+  let target_dir =
+    if rel_url = "" then ctx.output else Path.(ctx.output / rel_url)
+  in
+  Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
+  let items = ref [] in
+  let items_dir = Path.(ctx.dir / dir) in
+  if Path.is_directory items_dir then
+    Path.iter items_dir (fun path ->
+      if is_markdown path then
+        match Errors.report ctx.errors (create_page ctx ~target_dir path) with
+        | None -> ()
+        | Some ((page_data, _) as item) ->
+          if sort <> "title" && post_date page_data = None then
+            Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
+          items := item :: !items );
+  let posts = sort_items sort !items in
+  match index with
+  | None -> ()
+  | Some index ->
+    let index_file = Path.(ctx.dir / index) in
+    ignore
+      (Errors.report ctx.errors
+         (create_collection_index ctx ~target_dir ~name ~url ~index_file posts) )
 
 (** Ask on stderr whether to delete the contents of [output]; only an explicit
     "y"/"yes" confirms. EOF (no terminal) counts as no. *)
@@ -369,7 +401,10 @@ let build ~output ~clean ~assume_yes =
         (Errors.report errors
            (in_file (Source.assets ~dir) @@ fun () -> Ok (create_assets ctx ())) )
   in
-  Eio.Fiber.all [ assets; create_pages ctx; create_blog ctx ];
+  let collections () =
+    List.iter (build_collection ctx) ctx.config.core.collections
+  in
+  Eio.Fiber.all [ assets; create_pages ctx; collections ];
   match errors.count with
   | 0 -> Ok ()
   | n -> Error (`Msg (Fmt.str "build failed with %d error(s)" n))

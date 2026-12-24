@@ -2,3 +2,8 @@ site:
   title: Errors
 author:
   name: Jane Doe
+collections:
+  - name: posts
+    dir: blog/posts
+    index: blog/index.md
+    url: /blog/

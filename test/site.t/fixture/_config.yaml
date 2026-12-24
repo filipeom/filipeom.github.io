@@ -16,3 +16,9 @@ params:
 nav:
   - { label: Home, url: / }
   - { label: Blog, url: /blog/index.html }
+
+collections:
+  - name: posts
+    dir: blog/posts
+    index: blog/index.md
+    url: /blog/

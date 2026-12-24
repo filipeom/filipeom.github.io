@@ -23,3 +23,9 @@ nav:
   - { label: Blog, url: /blog/index.html }
   - { label: Projects, url: /projects.html }
   - { label: Publications, url: /publications.html }
+
+collections:
+  - name: posts
+    dir: collections/blog/posts
+    index: collections/blog/index.md
+    url: /blog/

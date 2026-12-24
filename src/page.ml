@@ -13,6 +13,9 @@ let layout page = page.layout
 
 let date page = page.date
 
+(** A raw front-matter field by key, if present. *)
+let field page key = List.assoc_opt key page.fields
+
 let valid_layout layout =
   layout <> ""
   && String.for_all
