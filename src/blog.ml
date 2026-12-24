@@ -269,7 +269,7 @@ let create_page ctx ?root ?target_dir file =
   in
   Path.mkdirs ~exists_ok:true ~perm:0o755 parent;
   Path.save ~create:(`Or_truncate 0o644) target_file document;
-  Ok (page_data, target_file)
+  Ok (page_data, target_file, html_content)
 
 let is_markdown path =
   let _, basename = Path.split path |> Option.get in
@@ -292,7 +292,7 @@ let page_title page =
 (** Sort collection items. Date sorts put undated items last; [title] sorts by
     [page_title], case-insensitively. *)
 let sort_items sort items =
-  let by_date ascending (a, _, _) (b, _, _) =
+  let by_date ascending (a, _, _, _) (b, _, _, _) =
     let da = post_date a |> Option.map Ptime.to_float_s in
     let db = post_date b |> Option.map Ptime.to_float_s in
     match (da, db) with
@@ -306,7 +306,7 @@ let sort_items sort items =
   | "date_asc" -> List.stable_sort (by_date true) items
   | "title" ->
     List.stable_sort
-      (fun (a, _, _) (b, _, _) ->
+      (fun (a, _, _, _) (b, _, _, _) ->
         String.compare
           (String.lowercase_ascii (page_title a))
           (String.lowercase_ascii (page_title b)) )
@@ -337,7 +337,7 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
   let models =
     let open Jingoo_build.Types in
     List.map
-      (fun (page_data, _, rel_html) ->
+      (fun (page_data, _, rel_html, _) ->
         let page_models = Page.models page_data in
         let page_models =
           ("url", string (Config.url_for config (url ^ rel_html)))
@@ -354,11 +354,121 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
   let document = render_document ~dir:ctx.dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document
 
+let rfc3339_of_ptime time =
+  let s = Ptime.to_rfc3339 time in
+  if String.ends_with ~suffix:"-00:00" s then
+    String.sub s 0 (String.length s - 6) ^ "Z"
+  else s
+
+let field_string page key =
+  match Page.field page key with
+  | Some (`String value) -> Some value
+  | _ -> None
+
+let is_draft page =
+  match Page.field page "draft" with Some (`Bool true) -> true | _ -> false
+
+(** Write [atom.xml] for a collection into [target_dir]. Entries are the dated,
+    non-draft items in collection order, with full HTML content. The feed
+    timestamp is the newest entry date, so output is deterministic. Skipped
+    (with a warning) when [site.url] is unset or there are no dated items. *)
+let create_feed ctx ~target_dir ~name ~url posts =
+  let config = ctx.config in
+  let target_file = Path.(target_dir / "atom.xml") in
+  Logs.debug (fun m -> m "creating feed: %a" Path.pp target_file);
+  in_file target_file @@ fun () ->
+  match Config.site_url config with
+  | "" ->
+    Logs.warn (fun m ->
+      m "collection %S: feed requested but site.url is not set, skipping feed"
+        name );
+    Ok ()
+  | site_url -> (
+    let dated =
+      List.filter
+        (fun (page, _, _, _) -> post_date page <> None && not (is_draft page))
+        posts
+    in
+    match dated with
+    | [] ->
+      Logs.warn (fun m ->
+        m "collection %S: feed has no dated items, skipping feed" name );
+      Ok ()
+    | _ ->
+      let abs path = site_url ^ Config.url_for config path in
+      let newest =
+        List.fold_left
+          (fun acc (page, _, _, _) ->
+            match (acc, post_date page) with
+            | None, date -> date
+            | Some a, Some d -> Some (if Ptime.compare d a > 0 then d else a)
+            | Some a, None -> Some a )
+          None dated
+        |> Option.get
+      in
+      let feed_title =
+        Option.value (Config.site_title config) ~default:name
+        |> Publication.html_escape
+      in
+      let author_xml =
+        match Config.author_name config with
+        | None -> ""
+        | Some author ->
+          Fmt.str "<author><name>%s</name></author>\n"
+            (Publication.html_escape author)
+      in
+      let entry_xml (page, _, rel_html, html) =
+        let date = post_date page |> Option.get in
+        let timestamp = rfc3339_of_ptime date in
+        let item_url = abs (url ^ rel_html) |> Publication.html_escape in
+        let title =
+          match page_title page with
+          | "" -> rel_html
+          | title -> title |> Publication.html_escape
+        in
+        let summary =
+          match field_string page "summary" with
+          | Some summary -> summary
+          | None ->
+            ( match field_string page "description" with
+              | Some description -> description
+              | None -> "" )
+            |> Publication.html_escape
+        in
+        Fmt.str
+          "<entry>\n\
+           <title>%s</title>\n\
+           <id>%s</id>\n\
+           <link href=\"%s\"/>\n\
+           <published>%s</published>\n\
+           <updated>%s</updated>\n\
+           <summary>%s</summary>\n\
+           <content type=\"html\">%s</content>\n\
+           </entry>\n"
+          title item_url item_url timestamp timestamp summary
+          (Publication.html_escape html)
+      in
+      let feed_url = abs url |> Publication.html_escape in
+      let xml =
+        Fmt.str
+          "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
+           <feed xmlns=\"http://www.w3.org/2005/Atom\">\n\
+           <title>%s</title>\n\
+           <id>%s</id>\n\
+           <link href=\"%s\"/>\n\
+           <updated>%s</updated>\n\
+           %s%s</feed>\n"
+          feed_title feed_url feed_url (rfc3339_of_ptime newest) author_xml
+          (String.concat "" (List.map entry_xml dated))
+      in
+      Path.save ~create:(`Or_truncate 0o644) target_file xml;
+      Ok () )
+
 (** Build one collection: every Markdown file in its [dir] (recursively) into
     the output under its [url] prefix, then its [index] page with the sorted
     items under [name]. *)
 let build_collection ctx collection =
-  let { Config.name; dir; index; url; sort } = collection in
+  let { Config.name; dir; index; url; sort; feed } = collection in
   let url = normalize_url_prefix url in
   let rel_url = String.sub url 1 (String.length url - 1) in
   let target_dir =
@@ -375,14 +485,14 @@ let build_collection ctx collection =
             (create_page ctx ~root:items_dir ~target_dir path)
         with
         | None -> ()
-        | Some (page_data, target_file) ->
+        | Some (page_data, target_file, html_content) ->
           if sort <> "title" && post_date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
           let rel_html =
             Filename.remove_extension (Source.rel_path ~root:items_dir path)
             ^ ".html"
           in
-          items := (page_data, target_file, rel_html) :: !items );
+          items := (page_data, target_file, rel_html, html_content) :: !items );
   let posts = sort_items sort !items in
   match index with
   | None -> ()
@@ -390,7 +500,11 @@ let build_collection ctx collection =
     let index_file = Path.(ctx.dir / index) in
     ignore
       (Errors.report ctx.errors
-         (create_collection_index ctx ~target_dir ~name ~url ~index_file posts) )
+         (create_collection_index ctx ~target_dir ~name ~url ~index_file posts) );
+    if feed then
+      ignore
+        (Errors.report ctx.errors
+           (create_feed ctx ~target_dir ~name ~url posts) )
 
 (** Ask on stderr whether to delete the contents of [output]; only an explicit
     "y"/"yes" confirms. EOF (no terminal) counts as no. *)

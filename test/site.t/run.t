@@ -24,6 +24,7 @@ Generated files:
   _build/_html/about.html
   _build/_html/blog/2024-01-01_older.html
   _build/_html/blog/2024-06-01_newer.html
+  _build/_html/blog/atom.xml
   _build/_html/blog/index.html
   _build/_html/blog/undated.html
   _build/_html/css/style.css
@@ -182,6 +183,42 @@ Blog index, newest first and undated posts last:
 
 
 
+
+Atom feed (dated entries only, newest first):
+
+  $ cat _build/_html/blog/atom.xml
+  <?xml version="1.0" encoding="utf-8"?>
+  <feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Test Site</title>
+  <id>https://example.com/blog/</id>
+  <link href="https://example.com/blog/"/>
+  <updated>2024-06-01T10:00:00Z</updated>
+  <author><name>Jane Doe</name></author>
+  <entry>
+  <title>Newer Post</title>
+  <id>https://example.com/blog/2024-06-01_newer.html</id>
+  <link href="https://example.com/blog/2024-06-01_newer.html"/>
+  <published>2024-06-01T10:00:00Z</published>
+  <updated>2024-06-01T10:00:00Z</updated>
+  <summary></summary>
+  <content type="html">&lt;p&gt;A &lt;a href=&quot;https://example.com&quot;&gt;link&lt;/a&gt;.&lt;/p&gt;
+  </content>
+  </entry>
+  <entry>
+  <title>Older Post</title>
+  <id>https://example.com/blog/2024-01-01_older.html</id>
+  <link href="https://example.com/blog/2024-01-01_older.html"/>
+  <published>2024-01-01T00:00:00Z</published>
+  <updated>2024-01-01T00:00:00Z</updated>
+  <summary>The first post.</summary>
+  <content type="html">&lt;div class=&quot;highlight&quot;&gt;&lt;pre&gt;&lt;span&gt;&lt;/span&gt;&lt;span class=&quot;k&quot;&gt;let&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;x&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;mi&quot;&gt;1&lt;/span&gt;
+  &lt;/pre&gt;&lt;/div&gt;
+  
+  &lt;pre&gt;&lt;code&gt;plain block
+  &lt;/code&gt;&lt;/pre&gt;
+  </content>
+  </entry>
+  </feed>
 
 Posts:
 

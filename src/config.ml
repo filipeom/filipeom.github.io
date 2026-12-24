@@ -28,6 +28,7 @@ type collection =
   ; index : string option
   ; url : string
   ; sort : string [@default "date_desc"]
+  ; feed : bool [@default false]
   }
 [@@deriving make, show, yaml ~skip_unknown]
 
@@ -49,6 +50,9 @@ let pp fmt config = pp_core fmt config.core
 
 let author_name config = config.core.author.name
 
+let site_title config =
+  match config.core.site with None -> None | Some site -> site.title
+
 (* Normalise a base URL for concatenation:
    - "" and "/" both mean "deploy at domain root" -> ""
    - otherwise strip a single trailing slash. *)
@@ -62,6 +66,12 @@ let base_url config =
   match config.core.site with
   | None -> ""
   | Some site -> Option.value site.base_url ~default:""
+
+(** [site.url] with any trailing slash stripped, for building absolute URLs. *)
+let site_url config =
+  match config.core.site with
+  | None -> ""
+  | Some site -> normalize_base (Option.value site.url ~default:"")
 
 (** Prefix [path] (which must start with "/") with the configured base URL. *)
 let url_for config path =

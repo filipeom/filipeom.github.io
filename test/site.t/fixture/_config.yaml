@@ -22,3 +22,4 @@ collections:
     dir: blog/posts
     index: blog/index.md
     url: /blog/
+    feed: true
