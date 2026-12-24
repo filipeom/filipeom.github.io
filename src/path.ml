@@ -30,6 +30,19 @@ let rec iter ?(recurse = false) dir f =
       if recurse && Eio.Path.is_directory path then iter path f )
     files
 
+(** Remove [path] recursively. Symlinks are unlinked themselves, never followed,
+    and a missing [path] is not an error. *)
+let rec remove_all path =
+  match kind ~follow:false path with
+  | `Not_found -> ()
+  | `Directory ->
+    iter path remove_all;
+    Logs.debug (fun m -> m "remove %a" pp path);
+    rmdir path
+  | _ ->
+    Logs.debug (fun m -> m "remove %a" pp path);
+    unlink path
+
 (** Byte copy of a file *)
 let copy_file src dst =
   with_open_in src @@ fun ic ->

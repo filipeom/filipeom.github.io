@@ -13,12 +13,28 @@ let cmd_run =
     let doc = "Directory the generated site is written to." in
     Arg.(value & opt string "_build/_html" & info [ "output" ] ~docv:"DIR" ~doc)
   in
+  let clean =
+    let doc =
+      "Remove the existing contents of the output directory before building. \
+       Asks for confirmation unless [-y] is given."
+    in
+    Arg.(value & flag & info [ "clean" ] ~doc)
+  in
+  let assume_yes =
+    let doc =
+      "Assume yes: skip the confirmation prompt for [--clean]. Unsafe in \
+       scripts, where there is no user to notice mistakes."
+    in
+    Arg.(value & flag & info [ "y"; "yes" ] ~doc)
+  in
   let term =
     let+ style_renderer = Fmt_cli.style_renderer ()
     and+ level = Logs_cli.level ()
-    and+ output in
+    and+ output
+    and+ clean
+    and+ assume_yes in
     setup_log ~style_renderer ~level;
-    Blog.build ~output
+    Blog.build ~output ~clean ~assume_yes
   in
   let info =
     let doc = "Compile website" in

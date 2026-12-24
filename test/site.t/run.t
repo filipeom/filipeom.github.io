@@ -3,9 +3,14 @@ and Eio's [cwd] refuses to follow symlinks that leave it.
 
   $ cp -RL fixture site && chmod -R u+w site && cd site
 
+With [--clean -y], stale output from a previous build is removed first
+([-y] skips the confirmation prompt):
+
+  $ mkdir -p _build/_html/old && echo stale > _build/_html/stale.html && echo stale > _build/_html/old/stale.html
+
 Build the fixture site:
 
-  $ blogger run 2> log
+  $ blogger run --clean -y 2> log
 
 Warnings and errors (debug output is ignored, and sorted because pages are
 built concurrently):

@@ -274,9 +274,26 @@ let create_blog ~dir ~output ~proc_mgr ~errors config () =
          (create_blog_index ~dir ~proc_mgr ~target_dir config posts) )
   end
 
-let build ~output =
+(** Ask on stderr whether to delete the contents of [output]; only an explicit
+    "y"/"yes" confirms. EOF (no terminal) counts as no. *)
+let confirm_clean env output =
+  Logs.app (fun m ->
+    m "Clean output directory %S? Existing contents will be deleted. [y/N] "
+      output );
+  let buf_read = Eio.Buf_read.of_flow ~max_size:4096 (Eio.Stdenv.stdin env) in
+  let answer = try Eio.Buf_read.line buf_read with End_of_file -> "" in
+  match String.lowercase_ascii (String.trim answer) with
+  | "y" | "yes" -> Ok ()
+  | _ ->
+    Error
+      (`Msg "aborted: output cleaning not confirmed (use -y to skip the prompt)")
+
+let build ~output ~clean ~assume_yes =
   let open Result.Syntax in
   Eio_main.run @@ fun env ->
+  let* () =
+    if clean && not assume_yes then confirm_clean env output else Ok ()
+  in
   let dir = Eio.Stdenv.cwd env in
   let output = Target.site ~fs:(Eio.Stdenv.fs env) ~dir ~output in
   let proc_mgr = Eio.Stdenv.process_mgr env in
@@ -284,6 +301,7 @@ let build ~output =
   let* config = in_file config_file @@ fun () -> Config.from_file config_file in
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   let errors = Errors.create () in
+  if clean && Path.is_directory output then Path.iter output Path.remove_all;
   Path.mkdirs ~exists_ok:true ~perm:0o755 output;
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
