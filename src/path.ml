@@ -43,6 +43,12 @@ let rec remove_all path =
     Logs.debug (fun m -> m "remove %a" pp path);
     unlink path
 
+(** [mkdirs] with the permissions every directory we create gets. *)
+let mkdirs_0755 path = mkdirs ~exists_ok:true ~perm:0o755 path
+
+(** Save [content] to [path], truncating or creating with [0o644]. *)
+let save_text path content = save ~create:(`Or_truncate 0o644) path content
+
 (** Byte copy of a file *)
 let copy_file src dst =
   with_open_in src @@ fun ic ->
@@ -56,7 +62,7 @@ let rec copy_directory ~into source =
   let dest = into / basename in
   if is_directory file then begin
     Logs.debug (fun m -> m "mkdir %a" pp dest);
-    mkdirs ~exists_ok:true ~perm:0o755 dest;
+    mkdirs_0755 dest;
     copy_directory ~into:dest file
   end
   else begin

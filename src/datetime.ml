@@ -38,7 +38,6 @@ let pp_date fmt x =
   Fmt.pf fmt "%04d-%02d-%02d" year month day
 
 let of_yaml yaml =
-  (* Logs.debug (fun m -> m "Parsing date: %a" Yaml.pp yaml); *)
   match yaml with
   | `String time -> of_string (String.trim time)
   | _ -> Error (`Msg "could not parse ptime out of yaml")

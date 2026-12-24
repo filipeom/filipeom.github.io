@@ -78,7 +78,7 @@ let create_assets ctx () =
     let new_dir = Path.(ctx.output / basename) in
     Logs.debug (fun m ->
       m "Copying assets: %a -> %a" Path.pp curr_dir Path.pp new_dir );
-    Path.mkdirs ~exists_ok:true ~perm:0o755 new_dir;
+    Path.mkdirs_0755 new_dir;
     Path.copy_directory ~into:new_dir curr_dir
   | None ->
     Logs.warn (fun m ->
@@ -267,8 +267,8 @@ let render_page ctx ~root ~into ~extra_models file =
     | Some (parent, _) -> parent
     | None -> ctx.output
   in
-  Path.mkdirs ~exists_ok:true ~perm:0o755 parent;
-  Path.save ~create:(`Or_truncate 0o644) target_file document;
+  Path.mkdirs_0755 parent;
+  Path.save_text target_file document;
   Ok (page_data, target_file, html_content)
 
 let create_page ctx ?root ?target_dir file =
@@ -438,7 +438,7 @@ let create_feed ctx ~target_dir ~name ~url posts =
           feed_title feed_url feed_url (rfc3339_of_ptime newest) author_xml
           (String.concat "" (List.map entry_xml dated))
       in
-      Path.save ~create:(`Or_truncate 0o644) target_file xml;
+      Path.save_text target_file xml;
       Ok () )
 
 (** Build one collection: every Markdown file in its [dir] (recursively) into
@@ -451,7 +451,7 @@ let build_collection ctx collection =
   let target_dir =
     if rel_url = "" then ctx.output else Path.(ctx.output / rel_url)
   in
-  Path.mkdirs ~exists_ok:true ~perm:0o755 target_dir;
+  Path.mkdirs_0755 target_dir;
   let items = ref [] in
   let items_dir = Path.(ctx.dir / dir) in
   if Path.is_directory items_dir then
@@ -512,7 +512,7 @@ let build ~output ~clean ~assume_yes =
   let config = { config with data_models = load_data ~dir config errors } in
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   if clean && Path.is_directory output then Path.iter output Path.remove_all;
-  Path.mkdirs ~exists_ok:true ~perm:0o755 output;
+  Path.mkdirs_0755 output;
   let ctx = { dir; output; proc_mgr; errors; config } in
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
