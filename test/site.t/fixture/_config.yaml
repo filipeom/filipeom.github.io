@@ -8,8 +8,10 @@ site:
 
 author:
   name: Jane Doe
-  email: jane@example.com
+
+params:
   github: janedoe
+  custom: Custom Value
 
 nav:
   - { label: Home, url: / }

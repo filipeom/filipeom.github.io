@@ -17,16 +17,16 @@
   "@context": "https://schema.org/",
   "@type": "Person",
   "name": "{{ author.name }}",
-  "jobTitle": "{{ author.job_title }}",
+  "jobTitle": "{{ params.job_title }}",
   "affiliation": {
     "@type": "Organization",
-    "name": "{{ author.affiliation }}"
+    "name": "{{ params.affiliation }}"
   },
   "url": "{{ site.url }}",
   "sameAs": [
-    "https://github.com/{{ author.github }}",
-    "https://orcid.org/{{ author.orcid }}",
-    "https://www.linkedin.com/in/{{ author.linkedin }}"
+    "https://github.com/{{ params.github }}",
+    "https://orcid.org/{{ params.orcid }}",
+    "https://www.linkedin.com/in/{{ params.linkedin }}"
   ]
 }
 </script>

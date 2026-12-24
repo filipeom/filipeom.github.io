@@ -1,11 +1,11 @@
 <hr>
 <footer>
 <p>
-{%- if author.email %}<a href="mailto:{{ author.email }}">email</a>{% endif -%}
-{%- if author.orcid %} · <a href="https://orcid.org/{{ author.orcid }}">ORCID</a>{% endif -%}
-{%- if author.scholar %} · <a href="https://scholar.google.com/citations?user={{ author.scholar }}">Scholar</a>{% endif -%}
-{%- if author.github %} · <a href="https://github.com/{{ author.github }}">GitHub</a>{% endif -%}
-{%- if author.linkedin %} · <a href="https://www.linkedin.com/in/{{ author.linkedin }}">LinkedIn</a>{% endif -%}
+{%- if params.email %}<a href="mailto:{{ params.email }}">email</a>{% endif -%}
+{%- if params.orcid %} · <a href="https://orcid.org/{{ params.orcid }}">ORCID</a>{% endif -%}
+{%- if params.scholar %} · <a href="https://scholar.google.com/citations?user={{ params.scholar }}">Scholar</a>{% endif -%}
+{%- if params.github %} · <a href="https://github.com/{{ params.github }}">GitHub</a>{% endif -%}
+{%- if params.linkedin %} · <a href="https://www.linkedin.com/in/{{ params.linkedin }}">LinkedIn</a>{% endif -%}
 </p>
 <p><small><a href="{{ site.source_url }}">Source</a></small></p>
 </footer>

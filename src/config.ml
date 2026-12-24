@@ -1,13 +1,9 @@
-type author =
-  { name : string option
-  ; email : string option
-  ; orcid : string option
-  ; scholar : string option
-  ; github : string option
-  ; linkedin : string option
-  ; job_title : string option
-  ; affiliation : string option
-  }
+(** Site configuration. Only the keys the generator itself uses are typed:
+    [site] (URLs, language), [author.name] (publication citations), and [nav].
+    Everything else a site wants to expose to its templates goes in the
+    free-form [params] map, available as [params.<key>]. *)
+
+type author = { name : string option }
 [@@deriving make, show, yaml ~skip_unknown]
 
 type site =
@@ -26,12 +22,21 @@ type nav_item =
   }
 [@@deriving make, show, yaml ~skip_unknown]
 
-type t =
+type core =
   { author : author
   ; site : site option
   ; nav : nav_item list [@default []]
   }
 [@@deriving make, show, yaml ~skip_unknown]
+
+type t =
+  { core : core
+  ; params : (string * Yaml.value) list
+  }
+
+let pp fmt config = pp_core fmt config.core
+
+let author_name config = config.core.author.name
 
 (* Normalise a base URL for concatenation:
    - "" and "/" both mean "deploy at domain root" -> ""
@@ -43,7 +48,7 @@ let normalize_base = function
     else s
 
 let base_url config =
-  match config.site with
+  match config.core.site with
   | None -> ""
   | Some site -> Option.value site.base_url ~default:""
 
@@ -52,16 +57,7 @@ let url_for config path =
   match normalize_base (base_url config) with "" -> path | base -> base ^ path
 
 let models_author (author : author) =
-  Jingoo_build.Types.
-    [ ("name", option string author.name)
-    ; ("email", option string author.email)
-    ; ("orcid", option string author.orcid)
-    ; ("scholar", option string author.scholar)
-    ; ("github", option string author.github)
-    ; ("linkedin", option string author.linkedin)
-    ; ("job_title", option string author.job_title)
-    ; ("affiliation", option string author.affiliation)
-    ]
+  Jingoo_build.Types.[ ("name", option string author.name) ]
 
 let models_site (site : site option) =
   let site = Option.value site ~default:(make_site ()) in
@@ -82,13 +78,23 @@ let nav_model item =
 
 let models config =
   Jingoo_build.Types.
-    [ ("author", obj (models_author config.author))
-    ; ("site", obj (models_site config.site))
-    ; ("nav", list (List.map nav_model config.nav))
+    [ ("author", obj (models_author config.core.author))
+    ; ("site", obj (models_site config.core.site))
+    ; ("nav", list (List.map nav_model config.core.nav))
+    ; ( "params"
+      , obj (List.map (fun (key, value) -> (key, yaml value)) config.params) )
     ]
 
 let from_file file =
   let open Result.Syntax in
   let content = Path.load file in
   let* yaml = Yaml.of_string content in
-  of_yaml yaml
+  let* core = core_of_yaml yaml in
+  let* params =
+    match Yaml.Util.find "params" yaml with
+    | Ok None -> Ok []
+    | Ok (Some (`O fields)) -> Ok fields
+    | Ok (Some _) -> Error (`Msg "config key \"params\" must be a mapping")
+    | Error _ -> Ok []
+  in
+  Ok { core; params }

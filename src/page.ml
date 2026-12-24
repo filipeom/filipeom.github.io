@@ -51,16 +51,6 @@ let of_yaml yaml =
 (** The template rendering [layout] is [templates/<layout>.html]. *)
 let get_template page = page.layout ^ ".html"
 
-let rec yaml_model = function
-  | `Null -> Jingoo.Jg_types.Tnull
-  | `Bool b -> Jingoo.Jg_types.Tbool b
-  | `Float f -> Jingoo.Jg_types.Tfloat f
-  | `String s -> Jingoo.Jg_types.Tstr s
-  | `A values -> Jingoo.Jg_types.Tlist (List.map yaml_model values)
-  | `O fields ->
-    Jingoo.Jg_types.Tobj
-      (List.map (fun (key, value) -> (key, yaml_model value)) fields)
-
 (** All front matter as template variables. [layout] is included, and [date] is
     rendered as [YYYY-MM-DD] instead of the raw front-matter string. Absent keys
     are simply undefined in templates. *)
@@ -69,7 +59,7 @@ let models page =
   let fields =
     page.fields
     |> List.filter (fun (key, _) -> key <> "layout" && key <> "date")
-    |> List.map (fun (key, value) -> (key, yaml_model value))
+    |> List.map (fun (key, value) -> (key, yaml value))
   in
   let date_model =
     match page.date with None -> [] | Some date -> [ ("date", ptime date) ]

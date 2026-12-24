@@ -8,6 +8,8 @@ site:
 
 author:
   name: Filipe Marques
+
+params:
   email: filipe.s.marques@tecnico.ulisboa.pt
   orcid: 0000-0002-2555-5382
   scholar: EubAGLQAAAAJ

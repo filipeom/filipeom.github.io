@@ -41,6 +41,7 @@ Pages:
   <title>Home | Test Site</title>
   <meta name="description" content="The home page">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -59,6 +60,7 @@ Pages:
   <title>About | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -96,6 +98,7 @@ Pages:
   <title>Literal | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -113,6 +116,7 @@ Pages:
   <title>Publications | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -149,6 +153,7 @@ Blog index, newest first and undated posts last:
   <title>Blog | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -181,6 +186,7 @@ Posts:
   <title>Older Post | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -204,6 +210,7 @@ Posts:
   <title>Newer Post | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -222,6 +229,7 @@ Posts:
   <title>Undated Post | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>

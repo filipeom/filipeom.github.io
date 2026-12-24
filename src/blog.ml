@@ -194,7 +194,7 @@ let publications_models ~dir (config : Config.t) =
     |> Result.map_error (fun msg ->
       `Msg (Fmt.str "%s: %s" (Path.to_string bib_file) msg) )
   in
-  let author_name = Option.value config.author.name ~default:"" in
+  let author_name = Option.value (Config.author_name config) ~default:"" in
   let base_url = Config.normalize_base (Config.base_url config) in
   Ok (Publication.models ~author_name ~base_url pubs)
 
