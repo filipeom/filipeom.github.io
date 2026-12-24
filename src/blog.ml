@@ -177,26 +177,56 @@ let render_document ~dir config content page_data =
 
 (** Render a page body (already converted to HTML) as a template, unless the
     page opted out with [template: false]. [extra_models] carries
-    page-kind-specific variables ([posts], [papers], ...) and takes precedence
-    over the page and config models. *)
+    page-kind-specific variables ([posts], ...) and takes precedence over the
+    page and config models. *)
 let render_body config page_data ~template:templating extra_models html =
   if not templating then html
   else
     let models = extra_models @ Config.models config @ Page.models page_data in
     Jingoo.Jg_template.from_string ~models html
 
-(** The bibliography models for a [layout: publications] page. *)
-let publications_models ~dir (config : Config.t) =
+(** Load one supported file from [data/] as a [data.<name>] model: [.bib]
+    files become publication models, [.yaml]/[.yml]/[.json] parse as generic
+    values. Callers filter out other extensions. *)
+let load_data_file (config : Config.t) file =
   let open Result.Syntax in
-  let bib_file = Path.(Source.data ~dir / "papers.bib") in
-  let* pubs =
-    Publication.of_string (Path.load bib_file)
-    |> Result.map_error (fun msg ->
-      `Msg (Fmt.str "%s: %s" (Path.to_string bib_file) msg) )
-  in
-  let author_name = Option.value (Config.author_name config) ~default:"" in
-  let base_url = Config.normalize_base (Config.base_url config) in
-  Ok (Publication.models ~author_name ~base_url pubs)
+  let _, basename = Path.split file |> Option.get in
+  let name = Filename.remove_extension basename in
+  in_file file @@ fun () ->
+  match Filename.extension basename with
+  | ".bib" ->
+    let* pubs =
+      Publication.of_string (Path.load file)
+      |> Result.map_error (fun msg ->
+        `Msg (Fmt.str "%s: %s" (Path.to_string file) msg) )
+    in
+    let author_name = Option.value (Config.author_name config) ~default:"" in
+    let base_url = Config.normalize_base (Config.base_url config) in
+    Ok
+      ( name
+      , Jingoo_build.Types.obj (Publication.models ~author_name ~base_url pubs)
+      )
+  | ".yaml" | ".yml" | ".json" ->
+    let* value = Yaml.of_string (Path.load file) in
+    Ok (name, Jingoo_build.Types.yaml value)
+  | _ -> assert false (* filtered out by [load_data] *)
+
+(** Load every file in [data/] (see [load_data_file]), reporting problems per
+    file and carrying on with the rest. *)
+let load_data ~dir config errors =
+  let data_dir = Source.data ~dir in
+  if not (Path.is_directory data_dir) then []
+  else
+    Path.read_dir data_dir |> List.sort String.compare
+    |> List.map (fun file -> Path.(data_dir / file))
+    |> List.filter Path.is_file
+    |> List.filter (fun file ->
+      let _, basename = Path.split file |> Option.get in
+      List.mem
+        (Filename.extension basename)
+        [ ".bib"; ".yaml"; ".yml"; ".json" ] )
+    |> List.filter_map (fun file ->
+      Errors.report errors (load_data_file config file) )
 
 let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
   let open Result.Syntax in
@@ -207,13 +237,8 @@ let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
   let* page_data, templating, html_content = process_markdown ~proc_mgr file in
-  let* extra_models =
-    if Page.layout page_data = "publications" then
-      publications_models ~dir config
-    else Ok []
-  in
   let html_content =
-    render_body config page_data ~template:templating extra_models html_content
+    render_body config page_data ~template:templating [] html_content
   in
   let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
@@ -327,8 +352,9 @@ let build ~output ~clean ~assume_yes =
   let proc_mgr = Eio.Stdenv.process_mgr env in
   let config_file = Source.config ~dir in
   let* config = in_file config_file @@ fun () -> Config.from_file config_file in
-  Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   let errors = Errors.create () in
+  let config = { config with data_models = load_data ~dir config errors } in
+  Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   if clean && Path.is_directory output then Path.iter output Path.remove_all;
   Path.mkdirs ~exists_ok:true ~perm:0o755 output;
   let assets () =

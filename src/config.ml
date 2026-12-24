@@ -32,6 +32,7 @@ type core =
 type t =
   { core : core
   ; params : (string * Yaml.value) list
+  ; data_models : (string * Jingoo.Jg_types.tvalue) list
   }
 
 let pp fmt config = pp_core fmt config.core
@@ -83,6 +84,7 @@ let models config =
     ; ("nav", list (List.map nav_model config.core.nav))
     ; ( "params"
       , obj (List.map (fun (key, value) -> (key, yaml value)) config.params) )
+    ; ("data", obj config.data_models)
     ]
 
 let from_file file =
@@ -97,4 +99,4 @@ let from_file file =
     | Ok (Some _) -> Error (`Msg "config key \"params\" must be a mapping")
     | Error _ -> Ok []
   in
-  Ok { core; params }
+  Ok { core; params; data_models = [] }

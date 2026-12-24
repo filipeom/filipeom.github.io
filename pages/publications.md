@@ -6,7 +6,7 @@ page_title: Publications
 ## Papers
 
 <ul>
-{% for pub in papers %}
+{% for pub in data.papers.papers %}
 <li><p>{% autoescape false %}{{ pub.citation }}{% endautoescape %}</p></li>
 {% endfor %}
 </ul>
@@ -14,7 +14,7 @@ page_title: Publications
 ## Theses
 
 <ul>
-{% for pub in theses %}
+{% for pub in data.papers.theses %}
 <li><p>{% autoescape false %}{{ pub.citation }}{% endautoescape %}</p></li>
 {% endfor %}
 </ul>

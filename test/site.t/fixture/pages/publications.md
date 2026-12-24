@@ -4,13 +4,13 @@ page_title: Publications
 ---
 
 <ul>
-{% for pub in papers %}
+{% for pub in data.papers.papers %}
 <li>{% autoescape false %}{{ pub.citation }}{% endautoescape %}</li>
 {% endfor %}
 </ul>
 
 <ul>
-{% for pub in theses %}
+{% for pub in data.papers.theses %}
 <li>{% autoescape false %}{{ pub.citation }}{% endautoescape %}</li>
 {% endfor %}
 </ul>

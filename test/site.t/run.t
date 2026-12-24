@@ -42,6 +42,7 @@ Pages:
   <meta name="description" content="The home page">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -61,6 +62,7 @@ Pages:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -99,6 +101,7 @@ Pages:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -117,6 +120,7 @@ Pages:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -154,6 +158,7 @@ Blog index, newest first and undated posts last:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -187,6 +192,7 @@ Posts:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -211,6 +217,7 @@ Posts:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
@@ -230,6 +237,7 @@ Posts:
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
   <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
   </head>
   <body>
