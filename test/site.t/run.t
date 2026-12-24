@@ -29,6 +29,7 @@ Generated files:
   _build/_html/css/style.css
   _build/_html/img/icons/dot.svg
   _build/_html/index.html
+  _build/_html/literal.html
   _build/_html/publications.html
 
 Pages:
@@ -50,6 +51,7 @@ Pages:
   </body>
   </html>
 
+
   $ cat _build/_html/about.html
   <!DOCTYPE html>
   <html lang="en">
@@ -65,6 +67,7 @@ Pages:
   <main><h1>About</h1><p>Above the rule.</p>
   <hr>
   <p>Below the rule.</p>
+  <p>Page title: About.</p>
   <h2 id="a-section-heading"><a class="anchor" aria-hidden="true" href="#a-section-heading"></a>A Section Heading</h2>
   <p><del>struck</del></p>
   <div role="region"><table>
@@ -81,6 +84,24 @@ Pages:
   <li id="fn-1">
   <p>The footnote.</p>
   <span><a href="#ref-1-fn-1" role="doc-backlink" class="fn-label">↩︎︎</a></span></li></ol></section>
+  </main>
+  </body>
+  </html>
+
+
+  $ cat _build/_html/literal.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Literal | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Literal</h1><p>Literal {{ page_title }} braces.</p>
   </main>
   </body>
   </html>
@@ -113,6 +134,12 @@ Pages:
   </body>
   </html>
 
+
+
+
+
+
+
 Blog index, newest first and undated posts last:
 
   $ cat _build/_html/blog/index.html
@@ -140,6 +167,11 @@ Blog index, newest first and undated posts last:
   </body>
   </html>
 
+
+
+
+
+
 Posts:
 
   $ cat _build/_html/blog/2024-01-01_older.html
@@ -163,6 +195,8 @@ Posts:
   </body>
   </html>
 
+
+
   $ cat _build/_html/blog/2024-06-01_newer.html
   <!DOCTYPE html>
   <html lang="en">
@@ -180,6 +214,7 @@ Posts:
   </body>
   </html>
 
+
   $ cat _build/_html/blog/undated.html
   <!DOCTYPE html>
   <html lang="en">
@@ -196,3 +231,4 @@ Posts:
   </main>
   </body>
   </html>
+

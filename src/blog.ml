@@ -134,16 +134,28 @@ let render_template ~models template_file =
   with Jingoo.Jg_types.SyntaxError msg ->
     Fmt.failwith "%s: %s" (Path.to_string template_file) (template_error msg)
 
+(** Whether the page body is rendered as a template: [true] by default, opt out
+    with [template: false] in the front matter (for pages that contain literal
+    template syntax, e.g. posts explaining it). *)
+let template_enabled meta =
+  match Yaml.Util.find "template" meta with
+  | Ok (Some (`Bool enabled)) -> Ok enabled
+  | Ok None -> Ok true
+  | Ok (Some _) -> Error (`Msg "front matter key \"template\" must be a boolean")
+  | Error _ ->
+    Ok true (* non-mapping front matter is rejected by Page.of_yaml *)
+
 let process_markdown ~proc_mgr file =
   let open Result.Syntax in
   let lines = Path.load file |> String.split_on_char '\n' in
   let* meta, content = Meta.parse lines in
-  let+ page_data = Page.of_yaml meta in
+  let* page_data = Page.of_yaml meta in
+  let* templating = template_enabled meta in
   let doc =
     Cmarkit.Doc.of_string ~strict:false ~heading_auto_ids:true content
     |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
   in
-  (page_data, Cmarkit_html.of_doc ~safe:false doc)
+  Ok (page_data, templating, Cmarkit_html.of_doc ~safe:false doc)
 
 let render_content ~dir config page_data html_content =
   let open Jingoo_build.Types in
@@ -163,8 +175,18 @@ let render_document ~dir config content page_data =
   let template_file = Source.template ~dir "document.html" in
   render_template ~models template_file
 
-(** Render the bibliography into the body of a [layout: publications] page. *)
-let inject_publications ~dir (config : Config.t) html_content =
+(** Render a page body (already converted to HTML) as a template, unless the
+    page opted out with [template: false]. [extra_models] carries
+    page-kind-specific variables ([posts], [papers], ...) and takes precedence
+    over the page and config models. *)
+let render_body config page_data ~template:templating extra_models html =
+  if not templating then html
+  else
+    let models = extra_models @ Config.models config @ Page.models page_data in
+    Jingoo.Jg_template.from_string ~models html
+
+(** The bibliography models for a [layout: publications] page. *)
+let publications_models ~dir (config : Config.t) =
   let open Result.Syntax in
   let bib_file = Path.(Source.data ~dir / "papers.bib") in
   let* pubs =
@@ -174,8 +196,7 @@ let inject_publications ~dir (config : Config.t) html_content =
   in
   let author_name = Option.value config.author.name ~default:"" in
   let base_url = Config.normalize_base (Config.base_url config) in
-  let models = Publication.models ~author_name ~base_url pubs in
-  Ok (Jingoo.Jg_template.from_string ~models html_content)
+  Ok (Publication.models ~author_name ~base_url pubs)
 
 let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
   let open Result.Syntax in
@@ -185,11 +206,14 @@ let create_page ~dir ~output ~proc_mgr ?target_dir (config : Config.t) file =
   let target_file = Source.as_html target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
-  let* page_data, html_content = process_markdown ~proc_mgr file in
-  let* html_content =
+  let* page_data, templating, html_content = process_markdown ~proc_mgr file in
+  let* extra_models =
     match page_data with
-    | Page.Publications _ -> inject_publications ~dir config html_content
-    | _ -> Ok html_content
+    | Page.Publications _ -> publications_models ~dir config
+    | _ -> Ok []
+  in
+  let html_content =
+    render_body config page_data ~template:templating extra_models html_content
   in
   let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
@@ -244,7 +268,9 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
   let blog_index = Path.(dir / "blog" / "index.md") in
   let target_file = Source.as_html target_dir blog_index in
   in_file blog_index @@ fun () ->
-  let+ page_data, html_content = process_markdown ~proc_mgr blog_index in
+  let+ page_data, templating, html_content =
+    process_markdown ~proc_mgr blog_index
+  in
   let models =
     let open Jingoo_build.Types in
     List.map
@@ -258,8 +284,10 @@ let create_blog_index ~dir ~proc_mgr ~target_dir config posts =
         obj page_models )
       posts
   in
-  let models = Jingoo_build.Types.[ ("posts", list models) ] in
-  let html_content = Jingoo.Jg_template.from_string ~models html_content in
+  let extra_models = Jingoo_build.Types.[ ("posts", list models) ] in
+  let html_content =
+    render_body config page_data ~template:templating extra_models html_content
+  in
   let content = render_content ~dir config page_data html_content in
   let document = render_document ~dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document

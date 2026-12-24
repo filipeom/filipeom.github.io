@@ -9,6 +9,8 @@ Above the rule.
 
 Below the rule.
 
+Page title: {{ page_title }}.
+
 ## A Section Heading
 
 ~~struck~~
