@@ -15,10 +15,18 @@ module Source = struct
 
   let template ~dir path = Path.(templates ~dir / path)
 
-  let as_html into file =
-    let _, base = Path.split file |> Option.get in
-    let base = Filename.remove_extension base ^ ".html" in
-    Path.(into / base)
+  (** [file]'s path relative to [root], as a string. *)
+  let rel_path ~root file =
+    let root = Fpath.normalize (Fpath.v (Path.to_string root)) in
+    let file = Fpath.normalize (Fpath.v (Path.to_string file)) in
+    Fpath.to_string (Fpath.relativize ~root file |> Option.get)
+
+  (** The output file for [file] under [into], preserving its path relative to
+      [root]: [root/foo/bar.md] becomes [into/foo/bar.html]. *)
+  let target_path ~root ~into file =
+    let rel = rel_path ~root file in
+    let rel = Filename.remove_extension rel ^ ".html" in
+    Path.(into / rel)
 end
 
 module Target = struct
@@ -237,12 +245,13 @@ let load_data ~dir config errors =
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
-let create_page ctx ?target_dir file =
+let create_page ctx ?root ?target_dir file =
   let open Result.Syntax in
   let target_dir =
     match target_dir with None -> ctx.output | Some target_dir -> target_dir
   in
-  let target_file = Source.as_html target_dir file in
+  let root = Option.value root ~default:(Source.pages ~dir:ctx.dir) in
+  let target_file = Source.target_path ~root ~into:target_dir file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file file @@ fun () ->
   let* page_data, templating, html_content =
@@ -253,6 +262,12 @@ let create_page ctx ?target_dir file =
   in
   let content = render_content ~dir:ctx.dir ctx.config page_data html_content in
   let document = render_document ~dir:ctx.dir ctx.config content page_data in
+  let parent =
+    match Path.split target_file with
+    | Some (parent, _) -> parent
+    | None -> ctx.output
+  in
+  Path.mkdirs ~exists_ok:true ~perm:0o755 parent;
   Path.save ~create:(`Or_truncate 0o644) target_file document;
   Ok (page_data, target_file)
 
@@ -263,7 +278,7 @@ let is_markdown path =
 let create_pages ctx () =
   let pages = Source.pages ~dir:ctx.dir in
   if Path.is_directory pages then
-    Path.iter pages @@ fun path ->
+    Path.iter ~recurse:true pages @@ fun path ->
     if is_markdown path then
       ignore (Errors.report ctx.errors (create_page ctx path))
 
@@ -277,7 +292,7 @@ let page_title page =
 (** Sort collection items. Date sorts put undated items last; [title] sorts by
     [page_title], case-insensitively. *)
 let sort_items sort items =
-  let by_date ascending (a, _) (b, _) =
+  let by_date ascending (a, _, _) (b, _, _) =
     let da = post_date a |> Option.map Ptime.to_float_s in
     let db = post_date b |> Option.map Ptime.to_float_s in
     match (da, db) with
@@ -291,7 +306,7 @@ let sort_items sort items =
   | "date_asc" -> List.stable_sort (by_date true) items
   | "title" ->
     List.stable_sort
-      (fun (a, _) (b, _) ->
+      (fun (a, _, _) (b, _, _) ->
         String.compare
           (String.lowercase_ascii (page_title a))
           (String.lowercase_ascii (page_title b)) )
@@ -306,7 +321,14 @@ let normalize_url_prefix url =
 let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
   let open Result.Syntax in
   let config = ctx.config in
-  let target_file = Source.as_html target_dir index_file in
+  let index_root =
+    match Path.split index_file with
+    | Some (parent, _) -> parent
+    | None -> ctx.dir
+  in
+  let target_file =
+    Source.target_path ~root:index_root ~into:target_dir index_file
+  in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   in_file index_file @@ fun () ->
   let+ page_data, templating, html_content =
@@ -315,11 +337,10 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
   let models =
     let open Jingoo_build.Types in
     List.map
-      (fun (page_data, path) ->
+      (fun (page_data, _, rel_html) ->
         let page_models = Page.models page_data in
-        let _, post_path = Path.split path |> Option.get in
         let page_models =
-          ("url", string (Config.url_for config (url ^ post_path)))
+          ("url", string (Config.url_for config (url ^ rel_html)))
           :: page_models
         in
         obj page_models )
@@ -333,9 +354,9 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
   let document = render_document ~dir:ctx.dir config content page_data in
   Path.save ~create:(`Or_truncate 0o644) target_file document
 
-(** Build one collection: every Markdown file in its [dir] (top level only for
-    now) into the output under its [url] prefix, then its [index] page with the
-    sorted items under [name]. *)
+(** Build one collection: every Markdown file in its [dir] (recursively) into
+    the output under its [url] prefix, then its [index] page with the sorted
+    items under [name]. *)
 let build_collection ctx collection =
   let { Config.name; dir; index; url; sort } = collection in
   let url = normalize_url_prefix url in
@@ -347,14 +368,21 @@ let build_collection ctx collection =
   let items = ref [] in
   let items_dir = Path.(ctx.dir / dir) in
   if Path.is_directory items_dir then
-    Path.iter items_dir (fun path ->
+    Path.iter ~recurse:true items_dir (fun path ->
       if is_markdown path then
-        match Errors.report ctx.errors (create_page ctx ~target_dir path) with
+        match
+          Errors.report ctx.errors
+            (create_page ctx ~root:items_dir ~target_dir path)
+        with
         | None -> ()
-        | Some ((page_data, _) as item) ->
+        | Some (page_data, target_file) ->
           if sort <> "title" && post_date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
-          items := item :: !items );
+          let rel_html =
+            Filename.remove_extension (Source.rel_path ~root:items_dir path)
+            ^ ".html"
+          in
+          items := (page_data, target_file, rel_html) :: !items );
   let posts = sort_items sort !items in
   match index with
   | None -> ()

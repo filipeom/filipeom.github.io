@@ -27,6 +27,7 @@ Generated files:
   _build/_html/blog/index.html
   _build/_html/blog/undated.html
   _build/_html/css/style.css
+  _build/_html/foo/bar.html
   _build/_html/img/icons/dot.svg
   _build/_html/index.html
   _build/_html/literal.html
