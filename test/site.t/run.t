@@ -33,6 +33,7 @@ Generated files:
   _build/_html/index.html
   _build/_html/literal.html
   _build/_html/publications.html
+  _build/_html/robots.txt
   _build/_html/sitemap.xml
 
 Pages:
@@ -322,6 +323,7 @@ and listed, but drafts still never appear in the feed:
   _build/_html/index.html
   _build/_html/literal.html
   _build/_html/publications.html
+  _build/_html/robots.txt
   _build/_html/sitemap.xml
   $ grep -q 'Draft Post' _build/_html/blog/atom.xml || echo 'draft post not in feed'
   draft post not in feed

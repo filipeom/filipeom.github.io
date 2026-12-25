@@ -81,11 +81,14 @@ let create_assets ctx () =
   Path.iter (Source.assets ~dir:ctx.dir) @@ fun curr_dir ->
   match Path.split curr_dir with
   | Some (_, basename) ->
-    let new_dir = Path.(ctx.output / basename) in
+    let target = Path.(ctx.output / basename) in
     Logs.debug (fun m ->
-      m "Copying assets: %a -> %a" Path.pp curr_dir Path.pp new_dir );
-    Path.mkdirs_0755 new_dir;
-    Path.copy_directory ~into:new_dir curr_dir
+      m "Copying assets: %a -> %a" Path.pp curr_dir Path.pp target );
+    if Path.is_directory curr_dir then begin
+      Path.mkdirs_0755 target;
+      Path.copy_directory ~into:target curr_dir
+    end
+    else Path.copy_file curr_dir target
   | None ->
     Logs.warn (fun m ->
       m "Could not determine base directory for asset: %a" Path.pp curr_dir )
