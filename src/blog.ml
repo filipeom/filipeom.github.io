@@ -73,6 +73,7 @@ type ('dir_ty, 'output_ty, 'proc_ty) ctx =
   ; proc_mgr : 'proc_ty Eio.Process.mgr
   ; errors : Errors.t
   ; config : Config.t
+  ; drafts : bool
   }
 
 let create_assets ctx () =
@@ -251,28 +252,34 @@ let load_data ~dir config errors =
     written under [into] preserving the path relative to [root]. [extra_models]
     carries caller-specific template variables (e.g. a collection's items for
     its index page). Returns the page, its target file, and its rendered body
-    HTML. *)
+    HTML; [None] when the page is a draft skipped without [--drafts]. *)
 let render_page ctx ~root ~into ~extra_models file =
   let open Result.Syntax in
   in_file file @@ fun () ->
   let* target_file = Source.target_path ~root ~into file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   let* page_data, html_content = process_markdown ~proc_mgr:ctx.proc_mgr file in
-  let* html_content =
-    render_body ctx.config page_data extra_models html_content
-  in
-  let* content =
-    render_content ~dir:ctx.dir ctx.config page_data html_content
-  in
-  let* document = render_document ~dir:ctx.dir ctx.config content page_data in
-  let parent =
-    match Path.split target_file with
-    | Some (parent, _) -> parent
-    | None -> ctx.output
-  in
-  Path.mkdirs_0755 parent;
-  Path.save_text target_file document;
-  Ok (page_data, target_file, html_content)
+  if Page.draft page_data && not ctx.drafts then begin
+    Logs.debug (fun m -> m "skipping draft page: %a" Path.pp target_file);
+    Ok None
+  end
+  else begin
+    let* html_content =
+      render_body ctx.config page_data extra_models html_content
+    in
+    let* content =
+      render_content ~dir:ctx.dir ctx.config page_data html_content
+    in
+    let* document = render_document ~dir:ctx.dir ctx.config content page_data in
+    let parent =
+      match Path.split target_file with
+      | Some (parent, _) -> parent
+      | None -> ctx.output
+    in
+    Path.mkdirs_0755 parent;
+    Path.save_text target_file document;
+    Ok (Some (page_data, target_file, html_content))
+  end
 
 let create_page ctx ?root ?target_dir file =
   let target_dir =
@@ -351,9 +358,10 @@ let rfc3339_of_ptime time =
   else s
 
 (** Write [atom.xml] for a collection into [target_dir]. Entries are the dated,
-    non-draft items in collection order, with full HTML content. The feed
-    timestamp is the newest entry date, so output is deterministic. Skipped
-    (with a warning) when [site.url] is unset or there are no dated items. *)
+    non-draft items (drafts stay out even when built with [--drafts]) in
+    collection order, with full HTML content. The feed timestamp is the newest
+    entry date, so output is deterministic. Skipped (with a warning) when
+    [site.url] is unset or there are no dated items. *)
 let create_feed ctx ~target_dir ~name ~url posts =
   let config = ctx.config in
   let target_file = Path.(target_dir / "atom.xml") in
@@ -464,8 +472,8 @@ let build_collection ctx collection =
           Errors.report ctx.errors
             (create_page ctx ~root:items_dir ~target_dir path)
         with
-        | None -> ()
-        | Some (page_data, target_file, html_content) ->
+        | None | Some None -> ()
+        | Some (Some (page_data, target_file, html_content)) ->
           if sort <> Config.Title && Page.date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
           let rel_html =
@@ -516,7 +524,7 @@ let confirm_clean env output =
         )
   end
 
-let build ~output ~clean ~assume_yes =
+let build ~output ~clean ~assume_yes ~drafts =
   let open Result.Syntax in
   Eio_main.run @@ fun env ->
   let* () =
@@ -532,7 +540,7 @@ let build ~output ~clean ~assume_yes =
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   if clean && Path.is_directory output then Path.iter output Path.remove_all;
   Path.mkdirs_0755 output;
-  let ctx = { dir; output; proc_mgr; errors; config } in
+  let ctx = { dir; output; proc_mgr; errors; config; drafts } in
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
       ignore

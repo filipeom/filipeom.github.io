@@ -285,3 +285,54 @@ Posts:
   </body>
   </html>
 
+Drafts ([draft: true] pages and posts above) are skipped by default: they are
+absent from the file list, blog index and feed. With [--drafts] they are built
+and listed, but drafts still never appear in the feed:
+
+  $ blogger run --drafts 2> log
+  $ find _build/_html -type f | sort
+  _build/_html/about.html
+  _build/_html/blog/2024-01-01_older.html
+  _build/_html/blog/2024-06-01_newer.html
+  _build/_html/blog/atom.xml
+  _build/_html/blog/draft.html
+  _build/_html/blog/index.html
+  _build/_html/blog/undated.html
+  _build/_html/css/style.css
+  _build/_html/draft.html
+  _build/_html/foo/bar.html
+  _build/_html/img/icons/dot.svg
+  _build/_html/index.html
+  _build/_html/literal.html
+  _build/_html/publications.html
+  $ grep -q 'Draft Post' _build/_html/blog/atom.xml || echo 'draft post not in feed'
+  draft post not in feed
+  $ cat _build/_html/blog/index.html
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+  <title>Blog | Test Site</title>
+  <meta name="description" content="">
+  <meta name="author" content="Jane Doe">
+  <meta name="custom" content="Custom Value">
+  <meta name="x-data" content="Extra Title true">
+  <link rel="stylesheet" href="/css/style.css">
+  </head>
+  <body>
+  <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
+  
+  <main><h1>Blog</h1><ul>
+  
+  <li>2024-07-01 <a href="/blog/draft.html">Draft Post</a></li>
+  
+  <li>2024-06-01 <a href="/blog/2024-06-01_newer.html">Newer Post</a></li>
+  
+  <li>2024-01-01 <a href="/blog/2024-01-01_older.html">Older Post</a></li>
+  
+  <li><a href="/blog/undated.html">Undated Post</a></li>
+  
+  </ul>
+  </main>
+  </body>
+  </html>
+

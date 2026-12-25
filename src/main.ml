@@ -27,14 +27,22 @@ let cmd_run =
     in
     Arg.(value & flag & info [ "y"; "yes" ] ~doc)
   in
+  let drafts =
+    let doc =
+      "Build pages marked [draft: true] in their front matter. Drafts are \
+       skipped by default; they never appear in collection feeds."
+    in
+    Arg.(value & flag & info [ "drafts" ] ~doc)
+  in
   let term =
     let+ style_renderer = Fmt_cli.style_renderer ()
     and+ level = Logs_cli.level ()
     and+ output
     and+ clean
-    and+ assume_yes in
+    and+ assume_yes
+    and+ drafts in
     setup_log ~style_renderer ~level;
-    Blog.build ~output ~clean ~assume_yes
+    Blog.build ~output ~clean ~assume_yes ~drafts
   in
   let info =
     let doc = "Compile website" in
