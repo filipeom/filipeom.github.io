@@ -200,7 +200,6 @@ Atom feed (dated entries only, newest first):
   <link href="https://example.com/blog/2024-06-01_newer.html"/>
   <published>2024-06-01T10:00:00Z</published>
   <updated>2024-06-01T10:00:00Z</updated>
-  <summary></summary>
   <content type="html">&lt;p&gt;A &lt;a href=&quot;https://example.com&quot;&gt;link&lt;/a&gt;.&lt;/p&gt;
   </content>
   </entry>
