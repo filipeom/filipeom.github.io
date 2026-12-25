@@ -13,23 +13,6 @@ a:active { color: ActiveText; }
 
 img { max-width: 100%; height: auto; }
 
-/* Subscribe button (blog index). */
-.feed-button {
-  display: block;
-  width: fit-content;
-  margin-inline: auto;
-  padding: 0.4em 0.8em;
-  border: 1px solid #999;
-  border-radius: 0.4em;
-  text-decoration: none;
-}
-
-.feed-button::before {
-  content: "● ";
-  color: #f26522; /* feed-icon orange */
-}
-
-
 /* Anchor permalinks on headings with ids: Cmarkit's HTML backend emits an
    empty <a class="anchor" href="#id"> as the heading's first child; give it
    a visible "#" (which is also its clickable area) on hover/focus. The
