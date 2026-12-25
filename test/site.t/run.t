@@ -33,6 +33,7 @@ Generated files:
   _build/_html/index.html
   _build/_html/literal.html
   _build/_html/publications.html
+  _build/_html/sitemap.xml
 
 Pages:
 
@@ -219,6 +220,22 @@ Atom feed (dated entries only, newest first):
   </entry>
   </feed>
 
+Sitemap (every built page, sorted):
+
+  $ cat _build/_html/sitemap.xml
+  <?xml version="1.0" encoding="UTF-8"?>
+  <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://example.com/about.html</loc></url>
+  <url><loc>https://example.com/blog/2024-01-01_older.html</loc></url>
+  <url><loc>https://example.com/blog/2024-06-01_newer.html</loc></url>
+  <url><loc>https://example.com/blog/index.html</loc></url>
+  <url><loc>https://example.com/blog/undated.html</loc></url>
+  <url><loc>https://example.com/foo/bar.html</loc></url>
+  <url><loc>https://example.com/index.html</loc></url>
+  <url><loc>https://example.com/literal.html</loc></url>
+  <url><loc>https://example.com/publications.html</loc></url>
+  </urlset>
+
 Posts:
 
   $ cat _build/_html/blog/2024-01-01_older.html
@@ -305,8 +322,11 @@ and listed, but drafts still never appear in the feed:
   _build/_html/index.html
   _build/_html/literal.html
   _build/_html/publications.html
+  _build/_html/sitemap.xml
   $ grep -q 'Draft Post' _build/_html/blog/atom.xml || echo 'draft post not in feed'
   draft post not in feed
+  $ grep -q 'blog/draft' _build/_html/sitemap.xml || echo 'draft post not in sitemap'
+  draft post not in sitemap
   $ cat _build/_html/blog/index.html
   <!DOCTYPE html>
   <html lang="en">

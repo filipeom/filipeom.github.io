@@ -74,6 +74,7 @@ type ('dir_ty, 'output_ty, 'proc_ty) ctx =
   ; errors : Errors.t
   ; config : Config.t
   ; drafts : bool
+  ; mutable urls : string list
   }
 
 let create_assets ctx () =
@@ -292,12 +293,24 @@ let is_markdown path =
   let _, basename = Path.split path |> Option.get in
   Path.is_file path && Filename.check_suffix basename "md"
 
+(** Remember [target_file]'s path relative to the output directory for the
+    sitemap. Fibers never yield between reading and updating [urls], so a
+    plain mutable field is enough (like [Errors.count]). *)
+let record_url ctx target_file =
+  match Source.rel_path ~root:ctx.output target_file with
+  | Ok rel -> ctx.urls <- rel :: ctx.urls
+  | Error _ -> ()
+  (* unreachable: [target_file] is built under [ctx.output] *)
+
 let create_pages ctx () =
   let pages = Source.pages ~dir:ctx.dir in
   if Path.is_directory pages then
     Path.iter ~recurse:true pages @@ fun path ->
     if is_markdown path then
-      ignore (Errors.report ctx.errors (create_page ctx path))
+      match Errors.report ctx.errors (create_page ctx path) with
+      | None | Some None -> ()
+      | Some (Some (page_data, target_file, _)) ->
+        if not (Page.draft page_data) then record_url ctx target_file
 
 (** Sort collection items. Date sorts put undated items last; [title] sorts by
     [page_title], case-insensitively. *)
@@ -348,8 +361,16 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
       posts
   in
   let extra_models = Jingoo_build.Types.[ (name, list models) ] in
-  Result.map ignore
-    (render_page ctx ~root:index_root ~into:target_dir ~extra_models index_file)
+  let open Result.Syntax in
+  let* result =
+    render_page ctx ~root:index_root ~into:target_dir ~extra_models index_file
+  in
+  begin match result with
+  | Some (page_data, target_file, _) ->
+    if not (Page.draft page_data) then record_url ctx target_file
+  | None -> ()
+  end;
+  Ok ()
 
 let rfc3339_of_ptime time =
   let s = Ptime.to_rfc3339 time in
@@ -452,6 +473,49 @@ let create_feed ctx ~target_dir ~name ~url posts =
       Path.save_text target_file xml;
       Ok () )
 
+(** Write [sitemap.xml] at the output root from the pages recorded during
+    the build ([record_url]), sorted for deterministic output. Drafts never
+    appear, nor does the top-level [404.html]. Skipped (with a warning) when
+    [site.url] is unset or no pages were built. *)
+let create_sitemap ctx =
+  let config = ctx.config in
+  let target_file = Path.(ctx.output / "sitemap.xml") in
+  Logs.debug (fun m -> m "creating sitemap: %a" Path.pp target_file);
+  in_file target_file @@ fun () ->
+  match Config.site_url config with
+  | "" ->
+    Logs.warn (fun m ->
+      m "sitemap: site.url is not set, skipping sitemap" );
+    Ok ()
+  | site_url ->
+    let rels =
+      ctx.urls
+      |> List.filter (( <> ) "404.html")
+      |> List.sort_uniq String.compare
+    in
+    begin match rels with
+    | [] ->
+      Logs.warn (fun m -> m "sitemap: no pages built, skipping sitemap");
+      Ok ()
+    | _ ->
+      let url_xml rel =
+        let loc =
+          site_url ^ Config.url_for config ("/" ^ rel)
+          |> Publication.html_escape
+        in
+        Fmt.str "<url><loc>%s</loc></url>\n" loc
+      in
+      let xml =
+        Fmt.str
+          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+           <urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n\
+           %s</urlset>\n"
+          (String.concat "" (List.map url_xml rels))
+      in
+      Path.save_text target_file xml;
+      Ok ()
+    end
+
 (** Build one collection: every Markdown file in its [dir] (recursively) into
     the output under its [url] prefix, then its [index] page with the sorted
     items under [name]. *)
@@ -474,6 +538,7 @@ let build_collection ctx collection =
         with
         | None | Some None -> ()
         | Some (Some (page_data, target_file, html_content)) ->
+          if not (Page.draft page_data) then record_url ctx target_file;
           if sort <> Config.Title && Page.date page_data = None then
             Logs.warn (fun m -> m "%s: post has no date" (Path.to_string path));
           let rel_html =
@@ -540,7 +605,7 @@ let build ~output ~clean ~assume_yes ~drafts =
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
   if clean && Path.is_directory output then Path.iter output Path.remove_all;
   Path.mkdirs_0755 output;
-  let ctx = { dir; output; proc_mgr; errors; config; drafts } in
+  let ctx = { dir; output; proc_mgr; errors; config; drafts; urls = [] } in
   let assets () =
     if Path.is_directory (Source.assets ~dir) then
       ignore
@@ -551,6 +616,7 @@ let build ~output ~clean ~assume_yes ~drafts =
     List.iter (build_collection ctx) ctx.config.core.collections
   in
   Eio.Fiber.all [ assets; create_pages ctx; collections ];
+  ignore (Errors.report errors (create_sitemap ctx));
   match errors.count with
   | 0 -> Ok ()
   | n -> Error (`Msg (Fmt.str "build failed with %d error(s)" n))

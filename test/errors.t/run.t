@@ -15,6 +15,7 @@ built, and the build exits with an error.
   blogger: [ERROR] pages/not-a-mapping.md: front matter must be a YAML mapping
   blogger: [ERROR] pages/unknown-layout.md: templates/fancy.html: no such file
   blogger: [ERROR] pages/unterminated.md: unterminated front matter (missing closing "---")
+  blogger: [WARNING] sitemap: site.url is not set, skipping sitemap
 
 Pages without errors are generated, and the blog index only lists good posts:
 
