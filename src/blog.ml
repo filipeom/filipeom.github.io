@@ -252,6 +252,20 @@ let load_data ~dir config errors =
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
+(** [target_file]'s URL relative to the site root, with [base_url] applied:
+    a page built to [<output>/blog/post.html] gets [/blog/post.html]. Exposed
+    to templates as [url] so layouts can emit canonical and [og:url] links
+    (prefixed with [site.url] there for the absolute form). *)
+let own_url ctx target_file =
+  let rel =
+    match Source.rel_path ~root:ctx.output target_file with
+    | Ok rel -> rel
+    | Error _ ->
+      (* unreachable: [target_file] is built under [ctx.output] *)
+      Filename.basename (Path.to_string target_file)
+  in
+  Config.url_for ctx.config ("/" ^ rel)
+
 (** The single page pipeline: Markdown -> body template -> layout -> document,
     written under [into] preserving the path relative to [root]. [extra_models]
     carries caller-specific template variables (e.g. a collection's items for
@@ -263,6 +277,7 @@ let render_page ctx ~root ~into ~extra_models file =
   let* target_file = Source.target_path ~root ~into file in
   Logs.debug (fun m -> m "creating page: %a" Path.pp target_file);
   let* page_data, html_content = process_markdown ~proc_mgr:ctx.proc_mgr file in
+  let page_data = Page.with_url page_data (own_url ctx target_file) in
   if Page.draft page_data && not ctx.drafts then begin
     Logs.debug (fun m -> m "skipping draft page: %a" Path.pp target_file);
     Ok None

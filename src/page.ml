@@ -6,12 +6,19 @@
 type t =
   { layout : string
   ; date : Datetime.t option
+  ; url : string option
   ; templating : bool
   ; draft : bool
   ; fields : (string * Yaml.value) list
   }
 
 let date page = page.date
+
+let url page = page.url
+
+(** Set the page's own URL (its output path relative to the site root). The
+    generator computes it from the target file; front matter cannot. *)
+let with_url page url = { page with url = Some url }
 
 let templating page = page.templating
 
@@ -71,22 +78,27 @@ let of_yaml yaml =
   in
   let* templating = bool_key ~default:true "template" in
   let* draft = bool_key ~default:false "draft" in
-  Ok { layout; date; templating; draft; fields }
+  Ok { layout; date; url = None; templating; draft; fields }
 
 (** The template rendering [layout] is [templates/<layout>.html]. *)
 let get_template page = page.layout ^ ".html"
 
-(** All front matter as template variables. [layout] is included, and [date] is
-    rendered as [YYYY-MM-DD] instead of the raw front-matter string. Absent keys
-    are simply undefined in templates. *)
+(** All front matter as template variables. [layout] is included, [date] is
+    rendered as [YYYY-MM-DD] instead of the raw front-matter string, and [url]
+    is the page's own URL under the site root (set by the generator, [with_url]).
+    Absent keys are simply undefined in templates. *)
 let models page =
   let open Jingoo_build.Types in
   let fields =
     page.fields
-    |> List.filter (fun (key, _) -> key <> "layout" && key <> "date")
+    |> List.filter (fun (key, _) ->
+      key <> "layout" && key <> "date" && key <> "url" )
     |> List.map (fun (key, value) -> (key, yaml value))
   in
   let date_model =
     match page.date with None -> [] | Some date -> [ ("date", ptime date) ]
   in
-  ("layout", string page.layout) :: (fields @ date_model)
+  let url_model =
+    match page.url with None -> [] | Some url -> [ ("url", string url) ]
+  in
+  ("layout", string page.layout) :: (fields @ date_model @ url_model)

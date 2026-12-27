@@ -4,6 +4,8 @@
 <title>{{ page_title }} | {{ site.title }}</title>
 <meta name="description" content="{{ description }}">
 <meta name="author" content="{{ author.name }}">
+<link rel="canonical" href="{{ site.url }}{{ url }}">
+<meta property="og:url" content="{{ site.url }}{{ url }}">
 <meta name="custom" content="{{ params.custom }}">
 <meta name="x-data" content="{{ data.extra.title }} {{ data.flags.enabled }}">
 <link rel="stylesheet" href="{{ site.base_url }}/css/style.css">

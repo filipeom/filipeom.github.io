@@ -45,6 +45,8 @@ Pages:
   <title>Home | Test Site</title>
   <meta name="description" content="The home page">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/index.html">
+  <meta property="og:url" content="https://example.com/index.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -65,6 +67,8 @@ Pages:
   <title>About | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/about.html">
+  <meta property="og:url" content="https://example.com/about.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -104,6 +108,8 @@ Pages:
   <title>Literal | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/literal.html">
+  <meta property="og:url" content="https://example.com/literal.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -123,6 +129,8 @@ Pages:
   <title>Publications | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/publications.html">
+  <meta property="og:url" content="https://example.com/publications.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -161,6 +169,8 @@ Blog index, newest first and undated posts last:
   <title>Blog | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/blog/index.html">
+  <meta property="og:url" content="https://example.com/blog/index.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -246,6 +256,8 @@ Posts:
   <title>Older Post | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/blog/2024-01-01_older.html">
+  <meta property="og:url" content="https://example.com/blog/2024-01-01_older.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -271,6 +283,8 @@ Posts:
   <title>Newer Post | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/blog/2024-06-01_newer.html">
+  <meta property="og:url" content="https://example.com/blog/2024-06-01_newer.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -291,6 +305,8 @@ Posts:
   <title>Undated Post | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/blog/undated.html">
+  <meta property="og:url" content="https://example.com/blog/undated.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
@@ -336,6 +352,8 @@ and listed, but drafts still never appear in the feed:
   <title>Blog | Test Site</title>
   <meta name="description" content="">
   <meta name="author" content="Jane Doe">
+  <link rel="canonical" href="https://example.com/blog/index.html">
+  <meta property="og:url" content="https://example.com/blog/index.html">
   <meta name="custom" content="Custom Value">
   <meta name="x-data" content="Extra Title true">
   <link rel="stylesheet" href="/css/style.css">
