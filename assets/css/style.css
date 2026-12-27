@@ -1,3 +1,5 @@
+html { scrollbar-gutter: stable; }
+
 body {
   max-width: 42em;
   margin: 2em auto;
@@ -72,10 +74,11 @@ th, td { border: 1px solid #999; padding: 0.2em 0.5em; }
    positioning keeps it in view while scrolling. Entries are single-line
    (ellipsised, full text in the link's title) so the list stays compact. */
 .toc {
-  flex: 0 0 13em;
+  flex: 0 0 13rem;
   min-width: 0;
   box-sizing: border-box;
-  margin-right: -15em;
+  margin-right: -15rem;
+  scrollbar-gutter: stable;
   order: 2;
   position: sticky;
   top: 1em;
