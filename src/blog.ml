@@ -169,15 +169,73 @@ let render_template ~models template_file =
   |> Result.map_error (fun (`Msg msg) ->
     `Msg (Fmt.str "%s: %s" (Path.to_string template_file) msg) )
 
+(** Plain text of a heading [inline] for the table of contents. Extension
+    inlines (parsed with [~strict:false]) are unwrapped to their core content so
+    [Inline.to_plain_text] does not reject them. *)
+let heading_text inline =
+  let open Cmarkit in
+  let ext ~break_on_soft:_ = function
+    | Inline.Ext_strikethrough (s, _) -> Inline.Strikethrough.inline s
+    | Inline.Ext_math_span (m, _) ->
+      Inline.Text (Inline.Math_span.tex m, Cmarkit.Meta.none)
+    | _ -> Inline.Text ("", Cmarkit.Meta.none)
+  in
+  Inline.to_plain_text ~ext ~break_on_soft:false inline
+  |> List.map (String.concat "")
+  |> String.concat " " |> String.trim
+
+(** The table of contents of [doc]: every heading in document order, with the
+    anchor id the HTML renderer assigns it. Duplicate ids get [-1], [-2], ...
+    suffixes, mirroring [Cmarkit_html]'s [unique_id]. Headings without an id
+    (none, when auto ids are on) are skipped. *)
+let toc_of_doc doc =
+  let open Cmarkit in
+  let used_ids = ref [] in
+  let unique_id id =
+    let rec loop c =
+      let candidate = if c = 0 then id else id ^ "-" ^ string_of_int c in
+      if List.mem candidate !used_ids then loop (c + 1)
+      else begin
+        used_ids := candidate :: !used_ids;
+        candidate
+      end
+    in
+    loop 0
+  in
+  let entries = ref [] in
+  let rec collect block =
+    match block with
+    | Block.Heading (h, _) -> (
+      match Block.Heading.id h with
+      | None -> ()
+      | Some (`Auto id | `Id id) ->
+        entries :=
+          { Page.level = Block.Heading.level h
+          ; id = unique_id id
+          ; text = heading_text (Block.Heading.inline h)
+          }
+          :: !entries )
+    | Block.Blocks (blocks, _) -> List.iter collect blocks
+    | Block.Block_quote (bq, _) -> collect (Block.Block_quote.block bq)
+    | Block.List (l, _) ->
+      List.iter
+        (fun (item, _) -> collect (Block.List_item.block item))
+        (Block.List'.items l)
+    | _ -> ()
+  in
+  collect (Doc.block doc);
+  List.rev !entries
+
 let process_markdown ~proc_mgr file =
   let open Result.Syntax in
   let lines = Path.load file |> String.split_on_char '\n' in
   let* meta, content = Meta.parse lines in
   let* page_data = Page.of_yaml meta in
-  let doc =
+  let parsed =
     Cmarkit.Doc.of_string ~strict:false ~heading_auto_ids:true content
-    |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
   in
+  let page_data = Page.with_toc page_data (toc_of_doc parsed) in
+  let doc = Cmarkit.Mapper.map_doc (highlighter ~proc_mgr) parsed in
   Ok (page_data, Cmarkit_html.of_doc ~safe:false doc)
 
 (** Render [content] through [templates/<template>] with the page and config
@@ -252,9 +310,9 @@ let load_data ~dir config errors =
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
-(** [target_file]'s URL relative to the site root, with [base_url] applied:
-    a page built to [<output>/blog/post.html] gets [/blog/post.html]. Exposed
-    to templates as [url] so layouts can emit canonical and [og:url] links
+(** [target_file]'s URL relative to the site root, with [base_url] applied: a
+    page built to [<output>/blog/post.html] gets [/blog/post.html]. Exposed to
+    templates as [url] so layouts can emit canonical and [og:url] links
     (prefixed with [site.url] there for the absolute form). *)
 let own_url ctx target_file =
   let rel =
@@ -312,13 +370,13 @@ let is_markdown path =
   Path.is_file path && Filename.check_suffix basename "md"
 
 (** Remember [target_file]'s path relative to the output directory for the
-    sitemap. Fibers never yield between reading and updating [urls], so a
-    plain mutable field is enough (like [Errors.count]). *)
+    sitemap. Fibers never yield between reading and updating [urls], so a plain
+    mutable field is enough (like [Errors.count]). *)
 let record_url ctx target_file =
   match Source.rel_path ~root:ctx.output target_file with
   | Ok rel -> ctx.urls <- rel :: ctx.urls
   | Error _ -> ()
-  (* unreachable: [target_file] is built under [ctx.output] *)
+(* unreachable: [target_file] is built under [ctx.output] *)
 
 let create_pages ctx () =
   let pages = Source.pages ~dir:ctx.dir in
@@ -491,10 +549,10 @@ let create_feed ctx ~target_dir ~name ~url posts =
       Path.save_text target_file xml;
       Ok () )
 
-(** Write [sitemap.xml] at the output root from the pages recorded during
-    the build ([record_url]), sorted for deterministic output. Drafts never
-    appear, nor does the top-level [404.html]. Skipped (with a warning) when
-    [site.url] is unset or no pages were built. *)
+(** Write [sitemap.xml] at the output root from the pages recorded during the
+    build ([record_url]), sorted for deterministic output. Drafts never appear,
+    nor does the top-level [404.html]. Skipped (with a warning) when [site.url]
+    is unset or no pages were built. *)
 let create_sitemap ctx =
   let config = ctx.config in
   let target_file = Path.(ctx.output / "sitemap.xml") in
@@ -502,8 +560,7 @@ let create_sitemap ctx =
   in_file target_file @@ fun () ->
   match Config.site_url config with
   | "" ->
-    Logs.warn (fun m ->
-      m "sitemap: site.url is not set, skipping sitemap" );
+    Logs.warn (fun m -> m "sitemap: site.url is not set, skipping sitemap");
     Ok ()
   | site_url ->
     let rels =

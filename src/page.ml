@@ -3,10 +3,19 @@
     validated here, errors naming the key), and every other field passed to
     templates as-is. *)
 
+(** One table-of-contents entry: a heading's [level] (1-6), its anchor [id] as
+    rendered in the page HTML, and its plain [text]. *)
+type toc_entry =
+  { level : int
+  ; id : string
+  ; text : string
+  }
+
 type t =
   { layout : string
   ; date : Datetime.t option
   ; url : string option
+  ; toc : toc_entry list
   ; templating : bool
   ; draft : bool
   ; fields : (string * Yaml.value) list
@@ -19,6 +28,12 @@ let url page = page.url
 (** Set the page's own URL (its output path relative to the site root). The
     generator computes it from the target file; front matter cannot. *)
 let with_url page url = { page with url = Some url }
+
+(** Set the table of contents extracted from the page body (see [Blog]'s
+    Markdown processing). Templates render it as [toc] ([{level, id, text}]
+    objects, in document order) and may opt out per page with a [no_toc: true]
+    front-matter field, which passes through like any other field. *)
+let with_toc page toc = { page with toc }
 
 let templating page = page.templating
 
@@ -78,15 +93,15 @@ let of_yaml yaml =
   in
   let* templating = bool_key ~default:true "template" in
   let* draft = bool_key ~default:false "draft" in
-  Ok { layout; date; url = None; templating; draft; fields }
+  Ok { layout; date; url = None; toc = []; templating; draft; fields }
 
 (** The template rendering [layout] is [templates/<layout>.html]. *)
 let get_template page = page.layout ^ ".html"
 
 (** All front matter as template variables. [layout] is included, [date] is
     rendered as [YYYY-MM-DD] instead of the raw front-matter string, and [url]
-    is the page's own URL under the site root (set by the generator, [with_url]).
-    Absent keys are simply undefined in templates. *)
+    is the page's own URL under the site root (set by the generator,
+    [with_url]). Absent keys are simply undefined in templates. *)
 let models page =
   let open Jingoo_build.Types in
   let fields =
@@ -101,4 +116,15 @@ let models page =
   let url_model =
     match page.url with None -> [] | Some url -> [ ("url", string url) ]
   in
-  ("layout", string page.layout) :: (fields @ date_model @ url_model)
+  let toc_model =
+    let entry_model entry =
+      obj
+        [ ("level", int entry.level)
+        ; ("id", string entry.id)
+        ; ("text", string entry.text)
+        ]
+    in
+    ("toc", list (List.map entry_model page.toc))
+  in
+  ("layout", string page.layout)
+  :: (fields @ date_model @ url_model @ [ toc_model ])

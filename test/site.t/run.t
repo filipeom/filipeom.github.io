@@ -227,6 +227,8 @@ Atom feed (dated entries only, newest first):
   
   &lt;pre&gt;&lt;code&gt;plain block
   &lt;/code&gt;&lt;/pre&gt;
+  &lt;h2 id=&quot;notes&quot;&gt;&lt;a class=&quot;anchor&quot; aria-hidden=&quot;true&quot; href=&quot;#notes&quot;&gt;&lt;/a&gt;Notes&lt;/h2&gt;
+  &lt;p&gt;Some notes.&lt;/p&gt;
   </content>
   </entry>
   </feed>
@@ -270,6 +272,8 @@ Posts:
   
   <pre><code>plain block
   </code></pre>
+  <h2 id="notes"><a class="anchor" aria-hidden="true" href="#notes"></a>Notes</h2>
+  <p>Some notes.</p>
   </main>
   </body>
   </html>
@@ -314,7 +318,16 @@ Posts:
   <body>
   <nav><a href="/">Home</a><a href="/blog/index.html">Blog</a></nav>
   
-  <main><h1>Undated Post</h1><p>No date here.</p>
+  <main><h1>Undated Post</h1><nav class="toc"><ul>
+  <li class="toc-1"><a href="#top-heading">Top Heading</a></li>
+  <li class="toc-2"><a href="#details">Details</a></li>
+  <li class="toc-2"><a href="#details-1">Details</a></li>
+  </ul></nav><p>No date here.</p>
+  <h1 id="top-heading"><a class="anchor" aria-hidden="true" href="#top-heading"></a>Top Heading</h1>
+  <h2 id="details"><a class="anchor" aria-hidden="true" href="#details"></a>Details</h2>
+  <p>Some details.</p>
+  <h2 id="details-1"><a class="anchor" aria-hidden="true" href="#details-1"></a>Details</h2>
+  <p>More details.</p>
   </main>
   </body>
   </html>
