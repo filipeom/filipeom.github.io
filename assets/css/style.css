@@ -59,6 +59,7 @@ th, td { border: 1px solid #999; padding: 0.2em 0.5em; }
 
 @media (max-width: 600px) {
   .profile-picture { float: none; display: block; margin: 1em auto; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
 }
 
 .post-layout {
@@ -105,13 +106,17 @@ th, td { border: 1px solid #999; padding: 0.2em 0.5em; }
 /* Below ~1180px there is no room for a margin TOC: stack it above the
    article instead. */
 @media (max-width: 1180px) {
-  .post-layout { flex-direction: column; }
-  .post-body { order: 0; }
+  /* Stacked: items stretch to the container width (the base rule's
+     align-items: flex-start would make .post-body shrink-to-fit, and wide
+     code/table content then overflows small screens). */
+  .post-layout { flex-direction: column; align-items: stretch; }
+  .post-body { order: 0; flex: none; width: 100%; max-width: 100%; box-sizing: border-box; }
   .toc {
     position: static;
     flex: none;
     order: 0;
     width: 100%;
+    max-width: 100%;
     max-height: none;
     margin-right: 0;
     box-sizing: border-box;
