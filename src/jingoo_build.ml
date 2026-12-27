@@ -3,6 +3,8 @@ module Types = struct
 
   let string s = Jingoo.Jg_types.Tstr s
 
+  let int i = Jingoo.Jg_types.Tint i
+
   let ptime s = Jingoo.Jg_types.Tstr (Fmt.str "%a" Datetime.pp_date s)
 
   let list l = Jingoo.Jg_types.Tlist l
