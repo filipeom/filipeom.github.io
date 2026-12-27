@@ -58,3 +58,59 @@ th, td { border: 1px solid #999; padding: 0.2em 0.5em; }
 @media (max-width: 600px) {
   .profile-picture { float: none; display: block; margin: 1em auto; }
 }
+
+.post-layout {
+  display: flex;
+  gap: 2em;
+  align-items: flex-start;
+}
+.post-body { flex: 1 1 auto; min-width: 0; order: 1; }
+
+/* The TOC hangs in the right margin, outside the measure: the negative
+   margin cancels its flex basis, so the article keeps its full width.
+   Needs ~1180px of viewport (see the media query below); the sticky
+   positioning keeps it in view while scrolling. Entries are single-line
+   (ellipsised, full text in the link's title) so the list stays compact. */
+.toc {
+  flex: 0 0 13em;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-right: -15em;
+  order: 2;
+  position: sticky;
+  top: 1em;
+  max-height: calc(100vh - 2em);
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-left: 1px solid #ccc;
+  padding-left: 0.75em;
+  font-size: 0.85em;
+}
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc a {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toc li.toc-2 { margin-left: 1em; }
+.toc li.toc-3 { margin-left: 2em; }
+.toc li.toc-4 { margin-left: 3em; }
+.toc li.toc-5 { margin-left: 4em; }
+.toc li.toc-6 { margin-left: 5em; }
+
+/* Below ~1180px there is no room for a margin TOC: stack it above the
+   article instead. */
+@media (max-width: 1180px) {
+  .post-layout { flex-direction: column; }
+  .post-body { order: 0; }
+  .toc {
+    position: static;
+    flex: none;
+    order: 0;
+    width: 100%;
+    max-height: none;
+    margin-right: 0;
+    box-sizing: border-box;
+  }
+}

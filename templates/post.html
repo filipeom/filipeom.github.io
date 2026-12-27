@@ -7,4 +7,15 @@
 {%- if date -%}
 <time>{{ date }}</time>
 {%- endif -%}
+<div class="post-layout">
+{%- if toc and not no_toc -%}
+<nav class="toc"><ul>
+{%- for entry in toc %}
+<li class="toc-{{ entry.level }}"><a href="#{{ entry.id }}" title="{{ entry.text }}">{{ entry.text }}</a></li>
+{%- endfor %}
+</ul></nav>
+{%- endif -%}
+<div class="post-body">
 {%- autoescape false -%} {{ content }} {%- endautoescape -%}
+</div>
+</div>
