@@ -23,6 +23,7 @@ nav:
   - { label: Blog, url: /blog/index.html }
   - { label: Projects, url: /projects.html }
   - { label: Publications, url: /publications.html }
+  - { label: Notes, url: /notes/index.html }
 
 collections:
   - name: posts
@@ -30,3 +31,9 @@ collections:
     index: collections/blog/index.md
     url: /blog/
     feed: true
+
+  - name: notes
+    dir: collections/notes
+    index: collections/notes/index.md
+    url: /notes/
+    feed: false
