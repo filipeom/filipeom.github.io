@@ -35,8 +35,10 @@ jobs:
 
       - name: Install Dependencies
         run: |
+          mv .git /tmp/blogger-git # Move git dir elsewhere to not break opam install
           sudo apt-get install -y python3-pygments
           opam install -y . --deps-only --with-doc --with-test
+          mv /tmp/blogger-git .git # Restore git dir
 
       - name: Build Webpage
         run: |
