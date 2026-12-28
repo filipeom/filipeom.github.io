@@ -387,7 +387,8 @@ let load_data ~dir config errors =
     |> List.filter Path.is_file
     |> List.filter (fun file ->
       let _, basename = Path.split file |> Option.get in
-      List.mem (Filename.extension basename) data_extensions )
+      not (String.starts_with ~prefix:"." basename)
+      && List.mem (Filename.extension basename) data_extensions )
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
 
@@ -446,9 +447,14 @@ let create_page ctx ?root ?target_dir file =
   let root = Option.value root ~default:(Source.pages ~dir:ctx.dir) in
   render_page ctx ~root ~into:target_dir ~extra_models:[] file
 
+let basename path = Path.split path |> Option.get |> snd
+
 let is_markdown path =
-  let _, basename = Path.split path |> Option.get in
-  Path.is_file path && Filename.check_suffix basename "md"
+  Path.is_file path && Filename.check_suffix (basename path) "md"
+
+(* Collection items named [README.md] (any case) are documentation for the
+   source directory — common in e.g. a notes submodule — not site posts. *)
+let is_readme path = String.lowercase_ascii (basename path) = "readme.md"
 
 (** Remember [target_file]'s path relative to the output directory for the
     sitemap. Fibers never yield between reading and updating [urls], so a plain
@@ -705,7 +711,7 @@ let build_collection ctx collection =
   in
   if Path.is_directory items_dir then
     Path.iter ~recurse:true items_dir (fun path ->
-      if is_markdown path && not (is_index path) then
+      if is_markdown path && not (is_readme path) && not (is_index path) then
         match
           Errors.report ctx.errors
             (create_page ctx ~root:items_dir ~target_dir path)
@@ -776,7 +782,8 @@ let build ~output ~clean ~assume_yes ~drafts =
   let errors = Errors.create () in
   let config = { config with data_models = load_data ~dir config errors } in
   Logs.debug (fun m -> m "using config:@; %a" Config.pp config);
-  if clean && Path.is_directory output then Path.iter output Path.remove_all;
+  if clean && Path.is_directory output then
+    Path.iter ~skip_hidden:false output Path.remove_all;
   Path.mkdirs_0755 output;
   let ctx = { dir; output; proc_mgr; errors; config; drafts; urls = [] } in
   let assets () =

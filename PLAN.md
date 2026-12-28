@@ -49,6 +49,11 @@ intentional output changes.
       in `_config.yaml`.
 - [x] In `assets/css/style.css`, the footnote rules were inserted between the
       "Below ~1180px" comment and the `@media` block it describes.
+- [x] Hidden files and folders are scanned. `Path.iter` doesn't skip
+      dot-entries, so `notes/.github/bug.md` is built as a page (and fails
+      with "missing front matter"), and assets copy files like `.DS_Store`.
+      Skip names starting with `.` (and maybe `_`), and consider skipping
+      `README.md` in collections (relevant for the notes submodule).
 
 ## Known bugs
 
@@ -73,11 +78,6 @@ Most serious first.
       `params`, `count: 7` in front matter, or `3` in `data/*.json` print as
       `2024.`, `7.` and `3.`. `Jingoo_build.Types.yaml` maps every number to
       `Tfloat`; emit `Tint` when the value is whole.
-- [ ] Hidden files and folders are scanned. `Path.iter` doesn't skip
-      dot-entries, so `notes/.github/bug.md` is built as a page (and fails
-      with "missing front matter"), and assets copy files like `.DS_Store`.
-      Skip names starting with `.` (and maybe `_`), and consider skipping
-      `README.md` in collections (relevant for the notes submodule).
 - [ ] Config variables override front matter with the same name. A post with
       `author: Guest Writer` renders `{{ author.name }}` as the config author;
       the same goes for `site`, `nav`, `params` and `data`. Expose page

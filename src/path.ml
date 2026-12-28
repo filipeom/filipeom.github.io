@@ -20,14 +20,20 @@ let load path =
     raise (Unreadable (to_string path, reason))
 
 (* Iterate over [dir] without opening it as a new directory capability, so the
-   paths given to [f] stay relative to the original root (better messages). *)
-let rec iter ?(recurse = false) dir f =
+   paths given to [f] stay relative to the original root (better messages).
+   By default, entries starting with [.], and everything under hidden
+   directories, are neither passed to [f] nor descended into; pass
+   [skip_hidden:false] to traverse them (e.g. when deleting). *)
+let rec iter ?(recurse = false) ?(skip_hidden = true) dir f =
   let files = read_dir dir in
   Eio.Fiber.List.iter
     (fun file ->
-      let path = dir / file in
-      f path;
-      if recurse && kind ~follow:false path = `Directory then iter path f )
+      if not (skip_hidden && String.starts_with ~prefix:"." file) then begin
+        let path = dir / file in
+        f path;
+        if recurse && kind ~follow:false path = `Directory then
+          iter ~skip_hidden path f
+      end )
     files
 
 (** Remove [path] recursively. Symlinks are unlinked themselves, never followed,
@@ -36,7 +42,7 @@ let rec remove_all path =
   match kind ~follow:false path with
   | `Not_found -> ()
   | `Directory ->
-    iter path remove_all;
+    iter ~skip_hidden:false path remove_all;
     Logs.debug (fun m -> m "remove %a" pp path);
     rmdir path
   | _ ->
@@ -56,14 +62,14 @@ let copy_file src dst =
   Eio.Flow.copy ic oc
 
 (** Recursively copy the contents of a directory into another. *)
-let rec copy_directory ~into source =
-  iter source @@ fun file ->
+let rec copy_directory ?(skip_hidden = true) ~into source =
+  iter ~skip_hidden source @@ fun file ->
   let _, basename = split file |> Option.get in
   let dest = into / basename in
   if is_directory file then begin
     Logs.debug (fun m -> m "mkdir %a" pp dest);
     mkdirs_0755 dest;
-    copy_directory ~into:dest file
+    copy_directory ~skip_hidden ~into:dest file
   end
   else begin
     Logs.debug (fun m -> m "copy %a -> %a" pp file pp dest);

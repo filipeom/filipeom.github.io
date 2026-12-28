@@ -7,6 +7,20 @@ With [--clean -y], stale output from a previous build is removed first
 ([-y] skips the confirmation prompt):
 
   $ mkdir -p _build/_html/old && echo stale > _build/_html/stale.html && echo stale > _build/_html/old/stale.html
+  $ mkdir -p _build/_html/.old && echo stale > _build/_html/.old/stale.html && echo stale > _build/_html/.DS_Store
+
+Hidden entries are not scanned: the page without front matter under a hidden
+directory, the hidden collection post, the collection README, the hidden
+assets and the invalid hidden data file would each error, appear in the
+output, or be listed as a post if they were picked up.
+
+  $ mkdir -p pages/.github blog/posts/.hidden
+  $ printf 'no front matter\n' > pages/.github/bug.md
+  $ printf 'no front matter\n' > blog/posts/.hidden/bad.md
+  $ printf 'not a post\n' > blog/posts/README.md
+  $ printf 'junk\n' > assets/.DS_Store
+  $ printf 'junk\n' > assets/img/.hidden.svg
+  $ printf 'not: [valid yaml\n' > data/.hidden.yaml
 
 Build the fixture site:
 
