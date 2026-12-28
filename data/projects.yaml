@@ -5,8 +5,11 @@ open_source:
   - { label: formalsec/explode-js, url: https://github.com/formalsec/explode-js }
   - { label: formalsec/ocaml-cvc5, url: https://github.com/formalsec/ocaml-cvc5 }
   - { label: ocaml-opam/opam-publish, url: https://github.com/ocaml-opam/opam-publish }
+  - { label: Z3Prover/z3, url: https://github.com/Z3Prover/z3 }
   - { label: facebook/flow, url: https://github.com/facebook/flow }
   - { label: ygrek/extunix, url: https://github.com/ygrek/extunix }
   - { label: sneeuwballen/benchpress, url: https://github.com/sneeuwballen/benchpress }
+  - { label: cloudflare/foundations, url: https://github.com/cloudflare/foundations }
+  - { label: cloudflare/quiche, url: https://github.com/cloudflare/quiche }
   - { label: mirage/ocaml-conduit, url: https://github.com/mirage/ocaml-conduit }
   - { label: ocaml/opam-repository, url: https://github.com/ocaml/opam-repository }
