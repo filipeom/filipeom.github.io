@@ -519,7 +519,9 @@ let create_collection_index ctx ~target_dir ~name ~url ~index_file posts =
         obj page_models )
       posts
   in
-  let extra_models = Jingoo_build.Types.[ (name, list models) ] in
+  let extra_models =
+    Jingoo_build.Types.[ ("collections", obj [ (name, list models) ]) ]
+  in
   let open Result.Syntax in
   let* result =
     render_page ctx ~root:index_root ~into:target_dir ~extra_models index_file
