@@ -44,6 +44,9 @@ intentional output changes.
 - [x] Drafts: `draft: true`, only built with `--drafts`.
 - [x] `sitemap.xml`, canonical URLs and `og:url` (from `site.url`).
 - [x] Table of contents from headings.
+- [x] The notes collection uses the default date sort, but notes have no
+      dates, so every build warns "post has no date". Set `sort: title` on it
+      in `_config.yaml`.
 
 ## Known bugs
 
@@ -97,9 +100,6 @@ Most serious first.
 
 ## Site fixes (not generator bugs)
 
-- [ ] The notes collection uses the default date sort, but notes have no
-      dates, so every build warns "post has no date". Set `sort: title` on it
-      in `_config.yaml`.
 - [ ] In `assets/css/style.css`, the footnote rules were inserted between the
       "Below ~1180px" comment and the `@media` block it describes.
 

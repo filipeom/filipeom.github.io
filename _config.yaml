@@ -36,4 +36,5 @@ collections:
     dir: collections/notes
     index: collections/notes/index.md
     url: /notes/
+    sort: title
     feed: false
