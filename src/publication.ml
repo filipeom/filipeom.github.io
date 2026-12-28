@@ -1,17 +1,20 @@
-(** Parse [data/papers.bib] and render publication citations.
+(** Parse [data/*.bib] files into plain entry data for templates.
 
     Uses the [bib] package (patricoferris/ocaml-bibtex) for parsing, and adds
-    the LaTeX-accent decoding and citation formatting the library leaves out. *)
+    the LaTeX-accent decoding the library leaves out. Each entry becomes a
+    dict with its citation [key], BibTeX [type], cleaned [title], parsed
+    [authors] list, [year], every other field the entry carries, plus derived
+    [venue] and [pdf_url] conveniences. How an entry is formatted is up to
+    the template. *)
 
 type t =
-  { kind : string
+  { key : string
+  ; kind : string
   ; title : string
   ; authors : string list
   ; year : int option
   ; venue : string option
-  ; abbr : string option
-  ; pdf : string option
-  ; code : string option
+  ; fields : (string * Jingoo.Jg_types.tvalue) list
   }
 
 (* ------------------------------------------------------------------ *)
@@ -224,7 +227,84 @@ let extra e =
 (** Look up a (possibly non-standard) field in the entry's extra tags. *)
 let get_field e name = Bib.Raw.Kv.find name (extra e) |> Option.map Bib.Raw.text
 
-let of_entry (_, e) =
+(* Typed fields the parser consumes (so they are absent from the extra tags),
+   per entry variant. [inproceedings] needs none: the library leaves
+   [booktitle] in the tags (its typed accessor always returns [""]). *)
+let typed_fields e =
+  let open Jingoo_build.Types in
+  let names_field name ns =
+    ( name
+    , list (List.map (fun n -> string (clean (Bib.Name.display n))) ns) )
+  in
+  let opt_string_fields t fields =
+    List.filter_map
+      (fun (name, getter) ->
+        Option.map (fun v -> (name, string (clean v))) (getter t) )
+      fields
+  in
+  match e with
+  | Bib.Article ((t, _)) ->
+    [ ("journal", string (clean (Bib.Article.journal t))) ]
+    @ opt_string_fields t
+        [ ("month", Bib.Article.month); ("note", Bib.Article.note) ]
+    @ List.filter_map
+        (fun (name, getter) ->
+          Option.map (fun v -> (name, int v)) (getter t) )
+        [
+          ("volume", Bib.Article.volume);
+          ("number", Bib.Article.number);
+          ("pages", Bib.Article.pages);
+        ]
+  | Bib.Book ((t, _)) ->
+    [ ("publisher", string (clean (Bib.Book.publisher t))) ]
+    @ (match Bib.Book.editor t with
+      | [] -> []
+      | ns -> [ names_field "editor" ns ])
+    @ opt_string_fields t
+        [
+          ("volume", Bib.Book.volume);
+          ("series", Bib.Book.series);
+          ("address", Bib.Book.address);
+          ("edition", Bib.Book.edition);
+          ("month", Bib.Book.month);
+          ("note", Bib.Book.note);
+        ]
+  | Bib.Techreport ((t, _)) ->
+    [ ("institution", string (clean (Bib.Techreport.institution t))) ]
+  | Bib.Phdthesis ((t, _)) ->
+    [ ("school", string (clean (Bib.Phdthesis.school t))) ]
+  | Bib.Inproceedings ((t, _)) -> (
+    match Bib.Inproceedings.editor t with
+    | [] -> []
+    | ns -> [ names_field "editor" ns ] )
+  | Bib.Other _ -> []
+
+(* Collected fields, first occurrence wins so typed fields shadow tags with
+   the same name. Tag values are LaTeX-cleaned, except link fields, which are
+   kept verbatim. [title] and [year] tags are dropped: the typed projections
+   already provide them. *)
+let entry_fields e =
+  let open Jingoo_build.Types in
+  let clean_value name v =
+    if List.mem name [ "pdf"; "code"; "url" ] then v else clean v
+  in
+  let tag_fields =
+    extra e |> Bib.Raw.Kv.to_list
+    |> List.filter (fun (name, _) -> name <> "title" && name <> "year")
+    |> List.map (fun (name, v) ->
+           (name, string (clean_value name (Bib.Raw.text v))) )
+  in
+  let seen = Hashtbl.create 16 in
+  List.filter
+    (fun (name, _) ->
+      if Hashtbl.mem seen name then false
+      else begin
+        Hashtbl.add seen name ();
+        true
+      end )
+    (typed_fields e @ tag_fields)
+
+let of_entry (key, e) =
   let kind = Bib.type' e in
   let title = Bib.title e |> Option.value ~default:"" |> clean in
   let authors =
@@ -244,10 +324,8 @@ let of_entry (_, e) =
       | _ -> Bib.journal e )
     |> Option.map clean
   in
-  let abbr = get_field e "abbr" |> Option.map clean in
-  let pdf = get_field e "pdf" in
-  let code = get_field e "code" in
-  { kind; title; authors; year; venue; abbr; pdf; code }
+  let fields = entry_fields e in
+  { key; kind; title; authors; year; venue; fields }
 
 let of_string s : (t list, string) result =
   try Ok (Bib.of_string s |> List.map of_entry) with
@@ -255,15 +333,8 @@ let of_string s : (t list, string) result =
   | exn -> Error (Printexc.to_string exn)
 
 (* ------------------------------------------------------------------ *)
-(* Grouping and sorting                                               *)
+(* Sorting                                                            *)
 (* ------------------------------------------------------------------ *)
-
-let is_thesis p =
-  match p.kind with "mastersthesis" | "phdthesis" -> true | _ -> false
-
-let papers ps = List.filter (fun p -> not (is_thesis p)) ps
-
-let theses ps = List.filter is_thesis ps
 
 (** Newest first, then by title. *)
 let sort ps =
@@ -275,7 +346,7 @@ let sort ps =
     ps
 
 (* ------------------------------------------------------------------ *)
-(* Citation rendering                                                 *)
+(* Escaping and link resolution                                       *)
 (* ------------------------------------------------------------------ *)
 
 let html_escape s =
@@ -290,83 +361,45 @@ let html_escape s =
     s;
   Buffer.contents buf
 
-let rec join = function
-  | [] -> ""
-  | [ x ] -> x
-  | [ x; y ] -> x ^ " and " ^ y
-  | x :: rest -> x ^ ", " ^ join rest
-
-(** Format authors as "First Last, ... and First Last", bolding the site author.
-*)
-let format_authors ~author_name authors =
-  let norm s = String.lowercase_ascii (String.trim s) in
-  let self = norm author_name in
-  let fmt a =
-    let a = html_escape a in
-    if norm a = self then "<strong>" ^ a ^ "</strong>" else a
-  in
-  authors |> List.map fmt |> join
-
-let year_str p = Option.map string_of_int p.year |> Option.value ~default:""
-
-let abbr_year p =
-  match p.abbr with
-  | Some abbr -> (
-    match p.year with
-    | Some y -> Fmt.str "%s'%02d" abbr (y mod 100)
-    | None -> abbr )
-  | None -> year_str p
-
-(** "In {booktitle} ({abbr}'{yy})" / "{journal} ({year})" /
-    "{MSc|PhD} Thesis, {school} ({year})". *)
-let venue_clause p v =
-  let y = year_str p in
-  match p.kind with
-  | "inproceedings" ->
-    let a = abbr_year p in
-    if a = "" then "In " ^ v else Fmt.str "In %s (%s)" v a
-  | "article" -> if y = "" then v else Fmt.str "%s (%s)" v y
-  | "mastersthesis" | "phdthesis" ->
-    let t = if p.kind = "phdthesis" then "PhD" else "MSc" in
-    if y = "" then Fmt.str "%s Thesis, %s" t v
-    else Fmt.str "%s Thesis, %s (%s)" t v y
-  | _ -> v
-
 let abs ~base_url path = if base_url = "" then path else base_url ^ path
 
 let pdf_url ~base_url pdf =
   if String.starts_with ~prefix:"http" pdf then pdf
   else abs ~base_url ("/pdf/" ^ pdf)
 
-let citation_html ~author_name ~base_url p =
-  let buf = Buffer.create 256 in
-  Buffer.add_string buf ("<em>" ^ html_escape p.title ^ "</em>. ");
-  Buffer.add_string buf (format_authors ~author_name p.authors);
-  ( match p.venue with
-  | Some v -> Buffer.add_string buf (". " ^ venue_clause p (html_escape v) ^ ".")
-  | None -> Buffer.add_string buf "." );
-  ( match p.pdf with
-  | Some pdf ->
-    Buffer.add_string buf
-      (Fmt.str " [<a href=\"%s\">pdf</a>]"
-         (html_escape (pdf_url ~base_url pdf)) )
-  | None -> () );
-  ( match p.code with
-  | Some code ->
-    Buffer.add_string buf
-      (Fmt.str " [<a href=\"%s\">code</a>]" (html_escape code))
-  | None -> () );
-  Buffer.contents buf
-
 (* ------------------------------------------------------------------ *)
 (* Jingoo models                                                      *)
 (* ------------------------------------------------------------------ *)
 
-let models ~author_name ~base_url ps =
-  let citation p =
-    Jingoo_build.Types.(
-      obj [ ("citation", string (citation_html ~author_name ~base_url p)) ] )
+(* A flat list, sorted newest first, of one dict per entry: [key], [type],
+   [title], [authors], [year], then every collected field, then the derived
+   [venue] (the entry's booktitle/journal/school, wherever it lives) and
+   [pdf_url] (the entry's [pdf] resolved against [base_url] and [/pdf/])
+   when those can be determined. Formatting is the template's job. *)
+let models ~base_url ps =
+  let open Jingoo_build.Types in
+  let field_string fields name =
+    match List.assoc_opt name fields with
+    | Some (Jingoo.Jg_types.Tstr s) -> Some s
+    | _ -> None
   in
-  let papers = papers ps |> sort |> List.map citation in
-  let theses = theses ps |> sort |> List.map citation in
-  Jingoo_build.Types.[ ("papers", list papers); ("theses", list theses) ]
+  let entry_obj p =
+    let venue_field =
+      match p.venue with Some v -> [ ("venue", string v) ] | None -> []
+    in
+    let pdf_url_field =
+      match field_string p.fields "pdf" with
+      | Some pdf -> [ ("pdf_url", string (pdf_url ~base_url pdf)) ]
+      | None -> []
+    in
+    obj
+      ( [
+          ("key", string p.key);
+          ("type", string p.kind);
+          ("title", string p.title);
+          ("authors", list (List.map string p.authors));
+          ("year", option int p.year);
+        ]
+      @ p.fields @ venue_field @ pdf_url_field )
+  in
+  list (List.map entry_obj (sort ps))

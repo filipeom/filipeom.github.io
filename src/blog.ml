@@ -364,12 +364,8 @@ let load_data_file (config : Config.t) file =
       Publication.of_string (Path.load file)
       |> Result.map_error (fun msg -> `Msg msg)
     in
-    let author_name = Option.value (Config.author_name config) ~default:"" in
-    let base_url = Config.normalize_base (Config.base_url config) in
-    Ok
-      ( name
-      , Jingoo_build.Types.obj (Publication.models ~author_name ~base_url pubs)
-      )
+    let base_url = Config.normalize_base (config |> Config.base_url) in
+    Ok (name, Publication.models ~base_url pubs)
   | ".yaml" | ".yml" | ".json" ->
     let* value = Yaml.of_string (Path.load file) in
     Ok (name, Jingoo_build.Types.yaml value)
