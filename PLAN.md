@@ -40,6 +40,12 @@ intentional output changes.
 - [x] Recursive pages: `pages/foo/bar.md` builds `foo/bar.html`
       (`create_pages` only reads the top level).
 - [x] Atom feed for collections.
+- [x] Only the blog index and the publications page run their body through
+      Jingoo; in other pages `{% ... %}` is output literally. Decide on one
+      rule (probably: every page body is a template) and apply it everywhere.
+- [x] Drafts: `draft: true`, only built with `--drafts`.
+- [x] `sitemap.xml`, canonical URLs and `og:url` (from `site.url`).
+- [x] Table of contents from headings.
 
 ## Known bugs
 
@@ -49,19 +55,13 @@ intentional output changes.
 - [ ] Config type errors don't name the field (`nav: not-a-list` gives "Was
       expecting 'list' but got a different type"). The message comes from
       `ppx_deriving_yaml`.
-- [ ] Only the blog index and the publications page run their body through
-      Jingoo; in other pages `{% ... %}` is output literally. Decide on one
-      rule (probably: every page body is a template) and apply it everywhere.
 
 ## Phase 3: features
 
-- [ ] `sitemap.xml`, canonical URLs and `og:url` (from `site.url`).
-- [ ] Drafts: `draft: true`, only built with `--drafts`.
 - [ ] Slugs and dates from filenames (`2024-01-31_title.md` gives date
       2024-01-31 and slug `title`), with an optional `slug:` override, and
       pretty URLs (`/blog/title/`).
 - [ ] Tags or categories, with generated index pages and pagination.
-- [ ] Table of contents from headings.
 
 ## Phase 4: developer experience
 
