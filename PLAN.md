@@ -47,6 +47,8 @@ intentional output changes.
 - [x] The notes collection uses the default date sort, but notes have no
       dates, so every build warns "post has no date". Set `sort: title` on it
       in `_config.yaml`.
+- [x] In `assets/css/style.css`, the footnote rules were inserted between the
+      "Below ~1180px" comment and the `@media` block it describes.
 
 ## Known bugs
 
@@ -97,11 +99,6 @@ Most serious first.
 - [ ] Config type errors don't name the field (`nav: not-a-list` gives "Was
       expecting 'list' but got a different type"). The message comes from
       `ppx_deriving_yaml`.
-
-## Site fixes (not generator bugs)
-
-- [ ] In `assets/css/style.css`, the footnote rules were inserted between the
-      "Below ~1180px" comment and the `@media` block it describes.
 
 ## Phase 3: features
 
