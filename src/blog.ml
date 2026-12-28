@@ -633,9 +633,10 @@ let create_feed ctx ~target_dir ~name ~url posts =
       Ok () )
 
 (** Write [sitemap.xml] at the output root from the pages recorded during the
-    build ([record_url]), sorted for deterministic output. Drafts never appear,
-    nor does the top-level [404.html]. Skipped (with a warning) when [site.url]
-    is unset or no pages were built. *)
+    build ([record_url]), sorted for deterministic output, rendered through
+    [templates/sitemap.xml] with the absolute URLs as [urls]. Drafts never
+    appear, nor does the top-level [404.html]. Skipped (with a warning) when
+    [site.url] is unset or no pages were built. *)
 let create_sitemap ctx =
   let config = ctx.config in
   let target_file = Path.(ctx.output / "sitemap.xml") in
@@ -656,22 +657,16 @@ let create_sitemap ctx =
       Logs.warn (fun m -> m "sitemap: no pages built, skipping sitemap");
       Ok ()
     | _ ->
-      let url_xml rel =
-        let loc =
-          site_url ^ Config.url_for config ("/" ^ rel)
-          |> Publication.html_escape
-        in
-        Fmt.str "<url><loc>%s</loc></url>\n" loc
+      let locs =
+        List.map (fun rel -> site_url ^ Config.url_for config ("/" ^ rel)) rels
       in
-      let xml =
-        Fmt.str
-          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-           <urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n\
-           %s</urlset>\n"
-          (String.concat "" (List.map url_xml rels))
+      let models =
+        ( "urls"
+        , Jingoo_build.Types.list (List.map Jingoo_build.Types.string locs) )
+        :: Config.models config
       in
-      Path.save_text target_file xml;
-      Ok ()
+      render_template ~models (Source.template ~dir:ctx.dir "sitemap.xml")
+      |> Result.map (fun xml -> Path.save_text target_file xml)
     end
 
 (** Build one collection: every Markdown file in its [dir] (recursively) into
