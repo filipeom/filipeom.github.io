@@ -14,7 +14,7 @@
 (package
  (name blogger)
  (synopsis
-  "A direct-style concurrency static blog generator for OCaml using Eio.")
+  "A direct-style concurrency static blog generator for OCaml using Eio")
  (depends
   dune
   (ocaml
