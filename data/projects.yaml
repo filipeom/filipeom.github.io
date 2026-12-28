@@ -1,0 +1,12 @@
+open_source:
+  - { label: OCamlPro/owi, url: https://github.com/OCamlPro/owi }
+  - { label: formalsec/smtml, url: https://github.com/formalsec/smtml }
+  - { label: formalsec/graphjs, url: https://github.com/formalsec/graphjs }
+  - { label: formalsec/explode-js, url: https://github.com/formalsec/explode-js }
+  - { label: formalsec/ocaml-cvc5, url: https://github.com/formalsec/ocaml-cvc5 }
+  - { label: ocaml-opam/opam-publish, url: https://github.com/ocaml-opam/opam-publish }
+  - { label: facebook/flow, url: https://github.com/facebook/flow }
+  - { label: ygrek/extunix, url: https://github.com/ygrek/extunix }
+  - { label: sneeuwballen/benchpress, url: https://github.com/sneeuwballen/benchpress }
+  - { label: mirage/ocaml-conduit, url: https://github.com/mirage/ocaml-conduit }
+  - { label: ocaml/opam-repository, url: https://github.com/ocaml/opam-repository }
