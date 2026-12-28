@@ -1,0 +1,3 @@
+[submodule "collections/notes"]
+	path = collections/notes
+	url = git@github.com:filipeom/notes.git
