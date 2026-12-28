@@ -105,6 +105,11 @@ th, td { border: 1px solid #999; padding: 0.2em 0.5em; }
 
 /* Below ~1180px there is no room for a margin TOC: stack it above the
    article instead. */
+/* Footnote backlink: keep it on the footnote text line instead of dropping
+   below the paragraph (and its bottom margin). */
+[role="doc-endnotes"] li p { display: inline; margin: 0; }
+[role="doc-endnotes"] li > span { margin-left: 0.5em; }
+
 @media (max-width: 1180px) {
   /* Stacked: items stretch to the container width (the base rule's
      align-items: flex-start would make .post-body shrink-to-fit, and wide
