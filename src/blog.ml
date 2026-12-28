@@ -226,6 +226,69 @@ let toc_of_doc doc =
   collect (Doc.block doc);
   List.rev !entries
 
+(** Rewrite a relative link destination ending in [.md] to the [.html] file
+    it will be generated as (the output tree mirrors the source tree):
+    [foo/bar.md#head] becomes [foo/bar.html#head]. Absolute ([...] starting
+    with [/]), external ([scheme:]) and anchor-only destinations are left
+    alone, as are non-[.md] destinations. *)
+let rewrite_md_dest dest =
+  let path, fragment =
+    match String.split_on_char '#' dest with
+    | [] -> (dest, "")
+    | head :: rest -> (head, if rest = [] then "" else "#" ^ String.concat "#" rest)
+  in
+  if
+    path <> ""
+    && not (String.starts_with ~prefix:"/" path)
+    && not (String.contains path ':')
+    && Filename.check_suffix path ".md"
+  then
+    Some (String.sub path 0 (String.length path - 3) ^ ".html" ^ fragment)
+  else None
+
+(** Rewrite the destination of a link definition (see [rewrite_md_dest]),
+    preserving its layout, labels and title. *)
+let rewrite_link_def ld =
+  let open Cmarkit in
+  match Link_definition.dest ld with
+  | Some (dest, dest_meta) -> (
+    match rewrite_md_dest dest with
+    | None -> ld
+    | Some dest' ->
+      Link_definition.make
+        ~layout:(Link_definition.layout ld)
+        ~defined_label:(Link_definition.defined_label ld)
+        ?label:(Link_definition.label ld)
+        ~dest:(dest', dest_meta)
+        ?title:(Link_definition.title ld)
+        () )
+  | None -> ld
+
+(** Mapper rewriting relative [.md] link destinations to [.html] (see
+    [rewrite_md_dest]), in inline links. Reference-style links resolve
+    through the document's definitions table, rewritten separately by
+    [rewrite_defs]. *)
+let link_rewriter =
+  let open Cmarkit in
+  let rewrite_def = rewrite_link_def in
+  let inline _mapper = function
+    | Inline.Link (l, meta) -> (
+      match Inline.Link.reference l with
+      | `Inline (def, def_meta) ->
+        let def' = (rewrite_def def, def_meta) in
+        Mapper.ret
+          (Inline.Link
+             (Inline.Link.make (Inline.Link.text l) (`Inline def'), meta))
+      | `Ref _ -> Mapper.default )
+    | _ -> Mapper.default
+  in
+  let block _mapper = function
+    | Block.Link_reference_definition (ld, meta) ->
+      Mapper.ret (Block.Link_reference_definition (rewrite_def ld, meta))
+    | _ -> Mapper.default
+  in
+  Mapper.make ~inline ~block ()
+
 let process_markdown ~proc_mgr file =
   let open Result.Syntax in
   let lines = Path.load file |> String.split_on_char '\n' in
@@ -235,7 +298,25 @@ let process_markdown ~proc_mgr file =
     Cmarkit.Doc.of_string ~strict:false ~heading_auto_ids:true content
   in
   let page_data = Page.with_toc page_data (toc_of_doc parsed) in
-  let doc = Cmarkit.Mapper.map_doc (highlighter ~proc_mgr) parsed in
+  (* Reference-style link definitions live in the document's defs table, not
+     in blocks, so rebuild it with rewritten destinations. *)
+  let parsed =
+    let defs =
+      Cmarkit.Label.Map.mapi
+        (fun _key def ->
+          match def with
+          | Cmarkit.Link_definition.Def (ld, meta) ->
+            Cmarkit.Link_definition.Def (rewrite_link_def ld, meta)
+          | def -> def)
+        (Cmarkit.Doc.defs parsed)
+    in
+    Cmarkit.Doc.make ~defs (Cmarkit.Doc.block parsed)
+  in
+  let doc =
+    parsed
+    |> Cmarkit.Mapper.map_doc link_rewriter
+    |> Cmarkit.Mapper.map_doc (highlighter ~proc_mgr)
+  in
   Ok (page_data, Cmarkit_html.of_doc ~safe:false doc)
 
 (** Render [content] through [templates/<template>] with the page and config
@@ -604,9 +685,27 @@ let build_collection ctx collection =
   Path.mkdirs_0755 target_dir;
   let items = ref [] in
   let items_dir = Path.(ctx.dir / dir) in
+  (* The index page may live inside [dir] (e.g. [dir: notes],
+     [index: notes/index.md]): it is rendered separately below, so exclude it
+     from the items iteration instead of building it twice (and listing it
+     as its own item). *)
+  let index_file =
+    match index with
+    | None -> None
+    | Some index -> Some (Path.(ctx.dir / index))
+  in
+  let is_index path =
+    match index_file with
+    | None -> false
+    | Some index_file ->
+      let normalize p =
+        Fpath.normalize (Fpath.v (Path.to_string p))
+      in
+      Fpath.equal (normalize path) (normalize index_file)
+  in
   if Path.is_directory items_dir then
     Path.iter ~recurse:true items_dir (fun path ->
-      if is_markdown path then
+      if is_markdown path && not (is_index path) then
         match
           Errors.report ctx.errors
             (create_page ctx ~root:items_dir ~target_dir path)
@@ -627,10 +726,9 @@ let build_collection ctx collection =
           in
           items := (page_data, target_file, rel_html, html_content) :: !items );
   let posts = sort_items sort !items in
-  match index with
+  match index_file with
   | None -> ()
-  | Some index ->
-    let index_file = Path.(ctx.dir / index) in
+  | Some index_file ->
     ignore
       (Errors.report ctx.errors
          (create_collection_index ctx ~target_dir ~name ~url ~index_file posts) );

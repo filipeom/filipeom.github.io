@@ -92,6 +92,7 @@ Pages:
   <td>2</td>
   </tr>
   </table></div><p>A note.<sup><a href="#fn-1" id="ref-1-fn-1" role="doc-noteref" class="fn-label">[1]</a></sup></p>
+  <p><a href="foo.html">Relative md</a> <a href="foo/bar.html#head">anchored md</a> <a href="https://example.com/x.md">external</a> <a href="/rooted.md">absolute</a> <a href="ref.html" title="Ref Title">reference</a></p>
   <section role="doc-endnotes"><ol>
   <li id="fn-1">
   <p>The footnote.</p>

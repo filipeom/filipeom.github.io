@@ -21,4 +21,8 @@ Page title: {{ page_title }}.
 
 A note.[^1]
 
+[Relative md](foo.md) [anchored md](foo/bar.md#head) [external](https://example.com/x.md) [absolute](/rooted.md) [reference][ref]
+
 [^1]: The footnote.
+
+[ref]: ref.md "Ref Title"

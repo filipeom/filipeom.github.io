@@ -20,6 +20,6 @@ nav:
 collections:
   - name: posts
     dir: blog/posts
-    index: blog/index.md
+    index: blog/posts/index.md
     url: /blog/
     feed: true
