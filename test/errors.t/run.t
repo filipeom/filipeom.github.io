@@ -1,3 +1,6 @@
+For deterministic cmdliner outputs
+  $ export NO_COLOR=1
+
 Broken inputs are reported with their file, the remaining pages are still
 built, and the build exits with an error.
 
@@ -96,4 +99,4 @@ An empty --output is rejected at parse time, before anything runs:
   $ blogger run --output '' 2> log; echo "exit=$?"
   exit=124
   $ grep 'must not be empty' log
-  blogger: option --output: --output directory must not be empty
+  blogger: option '--output': --output directory must not be empty
