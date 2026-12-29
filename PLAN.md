@@ -54,6 +54,8 @@ intentional output changes.
       with "missing front matter"), and assets copy files like `.DS_Store`.
       Skip names starting with `.` (and maybe `_`), and consider skipping
       `README.md` in collections (relevant for the notes submodule).
+- [x] `--output ""` crashes with an uncaught exception (exit 125) from
+      `Fpath.v ""`. Reject it with a clear error.
 
 ## Known bugs
 
@@ -84,8 +86,6 @@ Most serious first.
       variables as `page.*` to avoid the clash.
 - [ ] A collection with `feed: true` but no `index` silently produces no
       feed. Build the feed anyway, or warn.
-- [ ] `--output ""` crashes with an uncaught exception (exit 125) from
-      `Fpath.v ""`. Reject it with a clear error.
 - [ ] The Atom feed has no `<link rel="self" href=".../atom.xml"/>`, which
       feed validators warn about.
 - [ ] Canonical URLs and the sitemap use `/index.html` while the nav links to

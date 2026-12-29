@@ -7,11 +7,21 @@ let setup_log ~style_renderer ~level =
   Logs.set_level level;
   Logs.set_reporter (Logs_fmt.reporter ())
 
+(** The [--output] value converter: reject the empty string at parse time. *)
+let non_empty_output =
+  Arg.Conv.of_conv
+    ~parser:(fun s ->
+      if s = "" then Error "--output directory must not be empty" else Ok s )
+    Arg.string
+
 let cmd_run =
   let open Term.Syntax in
   let output =
     let doc = "Directory the generated site is written to." in
-    Arg.(value & opt string "_build/_html" & info [ "output" ] ~docv:"DIR" ~doc)
+    Arg.(
+      value
+      & opt non_empty_output "_build/_html"
+      & info [ "output" ] ~docv:"DIR" ~doc )
   in
   let clean =
     let doc =
