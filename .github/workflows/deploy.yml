@@ -17,21 +17,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/formalsec/ocaml-5.4
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           submodules: true
-
-      - name: Setup OCaml 5.4
-        uses: ocaml/setup-ocaml@v3
-        with:
-          ocaml-compiler: "5.4"
-          # No pin: we never install blogger from opam (only its deps), and
-          # pinning would clone this repo as a git source and fetch the
-          # notes submodule over SSH, which fails in CI.
-          opam-pin: false
-          dune-cache: true
 
       - name: Setup Pages
         id: pages
@@ -44,9 +37,10 @@ jobs:
 
       - name: Build Webpage
         run: |
-          opam exec -- dune build @all
-          opam exec -- dune test
-          opam exec -- dune exec -- blogger run -vv --output _build/_html --clean --yes
+          dune build @all
+          dune build @fmt
+          dune runtest
+          dune exec -- blogger run -vv --output _build/_html --clean --yes
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
