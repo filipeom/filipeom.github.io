@@ -97,11 +97,12 @@ th, td { border: 1px solid #999; padding: 0.2em 0.5em; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.toc li.toc-2 { margin-left: 1em; }
-.toc li.toc-3 { margin-left: 2em; }
-.toc li.toc-4 { margin-left: 3em; }
-.toc li.toc-5 { margin-left: 4em; }
-.toc li.toc-6 { margin-left: 5em; }
+.toc li.toc-1 { display: none; }
+.toc li.toc-2 { margin-left: 0em; }
+.toc li.toc-3 { margin-left: 1em; }
+.toc li.toc-4 { margin-left: 2em; }
+.toc li.toc-5 { margin-left: 3em; }
+.toc li.toc-6 { margin-left: 4em; }
 
 /* Footnote backlink: keep it on the footnote text line instead of dropping
    below the paragraph (and its bottom margin). */
