@@ -1,11 +1,10 @@
 (** Parse [data/*.bib] files into plain entry data for templates.
 
     Uses the [bib] package (patricoferris/ocaml-bibtex) for parsing, and adds
-    the LaTeX-accent decoding the library leaves out. Each entry becomes a
-    dict with its citation [key], BibTeX [type], cleaned [title], parsed
-    [authors] list, [year], every other field the entry carries, plus derived
-    [venue] and [pdf_url] conveniences. How an entry is formatted is up to
-    the template. *)
+    the LaTeX-accent decoding the library leaves out. Each entry becomes a dict
+    with its citation [key], BibTeX [type], cleaned [title], parsed [authors]
+    list, [year], every other field the entry carries, plus derived [venue] and
+    [pdf_url] conveniences. How an entry is formatted is up to the template. *)
 
 type t =
   { key : string
@@ -233,8 +232,7 @@ let get_field e name = Bib.Raw.Kv.find name (extra e) |> Option.map Bib.Raw.text
 let typed_fields e =
   let open Jingoo_build.Types in
   let names_field name ns =
-    ( name
-    , list (List.map (fun n -> string (clean (Bib.Name.display n))) ns) )
+    (name, list (List.map (fun n -> string (clean (Bib.Name.display n))) ns))
   in
   let opt_string_fields t fields =
     List.filter_map
@@ -243,37 +241,34 @@ let typed_fields e =
       fields
   in
   match e with
-  | Bib.Article ((t, _)) ->
+  | Bib.Article (t, _) ->
     [ ("journal", string (clean (Bib.Article.journal t))) ]
     @ opt_string_fields t
         [ ("month", Bib.Article.month); ("note", Bib.Article.note) ]
     @ List.filter_map
-        (fun (name, getter) ->
-          Option.map (fun v -> (name, int v)) (getter t) )
-        [
-          ("volume", Bib.Article.volume);
-          ("number", Bib.Article.number);
-          ("pages", Bib.Article.pages);
+        (fun (name, getter) -> Option.map (fun v -> (name, int v)) (getter t))
+        [ ("volume", Bib.Article.volume)
+        ; ("number", Bib.Article.number)
+        ; ("pages", Bib.Article.pages)
         ]
-  | Bib.Book ((t, _)) ->
+  | Bib.Book (t, _) ->
     [ ("publisher", string (clean (Bib.Book.publisher t))) ]
-    @ (match Bib.Book.editor t with
+    @ ( match Bib.Book.editor t with
       | [] -> []
-      | ns -> [ names_field "editor" ns ])
+      | ns -> [ names_field "editor" ns ] )
     @ opt_string_fields t
-        [
-          ("volume", Bib.Book.volume);
-          ("series", Bib.Book.series);
-          ("address", Bib.Book.address);
-          ("edition", Bib.Book.edition);
-          ("month", Bib.Book.month);
-          ("note", Bib.Book.note);
+        [ ("volume", Bib.Book.volume)
+        ; ("series", Bib.Book.series)
+        ; ("address", Bib.Book.address)
+        ; ("edition", Bib.Book.edition)
+        ; ("month", Bib.Book.month)
+        ; ("note", Bib.Book.note)
         ]
-  | Bib.Techreport ((t, _)) ->
+  | Bib.Techreport (t, _) ->
     [ ("institution", string (clean (Bib.Techreport.institution t))) ]
-  | Bib.Phdthesis ((t, _)) ->
+  | Bib.Phdthesis (t, _) ->
     [ ("school", string (clean (Bib.Phdthesis.school t))) ]
-  | Bib.Inproceedings ((t, _)) -> (
+  | Bib.Inproceedings (t, _) -> (
     match Bib.Inproceedings.editor t with
     | [] -> []
     | ns -> [ names_field "editor" ns ] )
@@ -292,7 +287,7 @@ let entry_fields e =
     extra e |> Bib.Raw.Kv.to_list
     |> List.filter (fun (name, _) -> name <> "title" && name <> "year")
     |> List.map (fun (name, v) ->
-           (name, string (clean_value name (Bib.Raw.text v))) )
+      (name, string (clean_value name (Bib.Raw.text v))) )
   in
   let seen = Hashtbl.create 16 in
   List.filter
@@ -393,12 +388,11 @@ let models ~base_url ps =
       | None -> []
     in
     obj
-      ( [
-          ("key", string p.key);
-          ("type", string p.kind);
-          ("title", string p.title);
-          ("authors", list (List.map string p.authors));
-          ("year", option int p.year);
+      ( [ ("key", string p.key)
+        ; ("type", string p.kind)
+        ; ("title", string p.title)
+        ; ("authors", list (List.map string p.authors))
+        ; ("year", option int p.year)
         ]
       @ p.fields @ venue_field @ pdf_url_field )
   in

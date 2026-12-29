@@ -226,24 +226,24 @@ let toc_of_doc doc =
   collect (Doc.block doc);
   List.rev !entries
 
-(** Rewrite a relative link destination ending in [.md] to the [.html] file
-    it will be generated as (the output tree mirrors the source tree):
-    [foo/bar.md#head] becomes [foo/bar.html#head]. Absolute ([...] starting
-    with [/]), external ([scheme:]) and anchor-only destinations are left
-    alone, as are non-[.md] destinations. *)
+(** Rewrite a relative link destination ending in [.md] to the [.html] file it
+    will be generated as (the output tree mirrors the source tree):
+    [foo/bar.md#head] becomes [foo/bar.html#head]. Absolute ([...] starting with
+    [/]), external ([scheme:]) and anchor-only destinations are left alone, as
+    are non-[.md] destinations. *)
 let rewrite_md_dest dest =
   let path, fragment =
     match String.split_on_char '#' dest with
     | [] -> (dest, "")
-    | head :: rest -> (head, if rest = [] then "" else "#" ^ String.concat "#" rest)
+    | head :: rest ->
+      (head, if rest = [] then "" else "#" ^ String.concat "#" rest)
   in
   if
     path <> ""
-    && not (String.starts_with ~prefix:"/" path)
-    && not (String.contains path ':')
+    && (not (String.starts_with ~prefix:"/" path))
+    && (not (String.contains path ':'))
     && Filename.check_suffix path ".md"
-  then
-    Some (String.sub path 0 (String.length path - 3) ^ ".html" ^ fragment)
+  then Some (String.sub path 0 (String.length path - 3) ^ ".html" ^ fragment)
   else None
 
 (** Rewrite the destination of a link definition (see [rewrite_md_dest]),
@@ -258,16 +258,13 @@ let rewrite_link_def ld =
       Link_definition.make
         ~layout:(Link_definition.layout ld)
         ~defined_label:(Link_definition.defined_label ld)
-        ?label:(Link_definition.label ld)
-        ~dest:(dest', dest_meta)
-        ?title:(Link_definition.title ld)
-        () )
+        ?label:(Link_definition.label ld) ~dest:(dest', dest_meta)
+        ?title:(Link_definition.title ld) () )
   | None -> ld
 
 (** Mapper rewriting relative [.md] link destinations to [.html] (see
-    [rewrite_md_dest]), in inline links. Reference-style links resolve
-    through the document's definitions table, rewritten separately by
-    [rewrite_defs]. *)
+    [rewrite_md_dest]), in inline links. Reference-style links resolve through
+    the document's definitions table, rewritten separately by [rewrite_defs]. *)
 let link_rewriter =
   let open Cmarkit in
   let rewrite_def = rewrite_link_def in
@@ -278,7 +275,7 @@ let link_rewriter =
         let def' = (rewrite_def def, def_meta) in
         Mapper.ret
           (Inline.Link
-             (Inline.Link.make (Inline.Link.text l) (`Inline def'), meta))
+             (Inline.Link.make (Inline.Link.text l) (`Inline def'), meta) )
       | `Ref _ -> Mapper.default )
     | _ -> Mapper.default
   in
@@ -307,7 +304,7 @@ let process_markdown ~proc_mgr file =
           match def with
           | Cmarkit.Link_definition.Def (ld, meta) ->
             Cmarkit.Link_definition.Def (rewrite_link_def ld, meta)
-          | def -> def)
+          | def -> def )
         (Cmarkit.Doc.defs parsed)
     in
     Cmarkit.Doc.make ~defs (Cmarkit.Doc.block parsed)
@@ -383,7 +380,7 @@ let load_data ~dir config errors =
     |> List.filter Path.is_file
     |> List.filter (fun file ->
       let _, basename = Path.split file |> Option.get in
-      not (String.starts_with ~prefix:"." basename)
+      (not (String.starts_with ~prefix:"." basename))
       && List.mem (Filename.extension basename) data_extensions )
     |> List.filter_map (fun file ->
       Errors.report errors (load_data_file config file) )
@@ -689,22 +686,18 @@ let build_collection ctx collection =
      from the items iteration instead of building it twice (and listing it
      as its own item). *)
   let index_file =
-    match index with
-    | None -> None
-    | Some index -> Some (Path.(ctx.dir / index))
+    match index with None -> None | Some index -> Some Path.(ctx.dir / index)
   in
   let is_index path =
     match index_file with
     | None -> false
     | Some index_file ->
-      let normalize p =
-        Fpath.normalize (Fpath.v (Path.to_string p))
-      in
+      let normalize p = Fpath.normalize (Fpath.v (Path.to_string p)) in
       Fpath.equal (normalize path) (normalize index_file)
   in
   if Path.is_directory items_dir then
     Path.iter ~recurse:true items_dir (fun path ->
-      if is_markdown path && not (is_readme path) && not (is_index path) then
+      if is_markdown path && (not (is_readme path)) && not (is_index path) then
         match
           Errors.report ctx.errors
             (create_page ctx ~root:items_dir ~target_dir path)
