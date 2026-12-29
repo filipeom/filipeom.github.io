@@ -761,13 +761,60 @@ let confirm_clean env output =
         )
   end
 
+(** Refuse to clean a directory that is the source directory (or contains it),
+    or that contains a [_config.yaml] — cleaning those would delete the site's
+    sources. Relative outputs are checked in cwd-relative space against [dir] ,
+    so those are compared lexically against [Sys.getcwd ()]. A symlinked alias
+    of the source is only caught by the [_config.yaml] check when it resolves
+    onto the source itself. *)
+let check_clean_output ~fs ~dir ~output =
+  let output_path = Target.site ~fs ~dir ~output in
+  let raw = Fpath.v output in
+  let contains_source, escapes_cwd =
+    if Fpath.is_abs raw then begin
+      let source =
+        Fpath.rem_empty_seg (Fpath.normalize (Fpath.v (Sys.getcwd ())))
+      in
+      let resolved = Fpath.rem_empty_seg (Fpath.normalize raw) in
+      ( Fpath.equal resolved source || Fpath.is_rooted ~root:resolved source
+      , false )
+    end
+    else begin
+      let rel = Fpath.rem_empty_seg (Fpath.normalize raw) in
+      match Fpath.segs rel with
+      | [] -> (true, false)
+      | ".." :: rest when List.for_all (fun s -> s = "..") rest -> (true, false)
+      | ".." :: _ -> (false, true)
+      | _ -> (false, false)
+    end
+  in
+  let contains_config =
+    try Path.is_file Path.(output_path / "_config.yaml")
+    with Eio.Io _ -> false
+  in
+  if contains_source then
+    Fmt.error_msg
+      "refusing to clean %S: it is the source directory or contains it" output
+  else if escapes_cwd then
+    Fmt.error_msg
+      "refusing to clean %S: relative --output must stay within the source \
+       directory (use an absolute path to write elsewhere)"
+      output
+  else if contains_config then
+    Fmt.error_msg "refusing to clean %S: it contains a _config.yaml" output
+  else Ok ()
+
 let build ~output ~clean ~assume_yes ~drafts =
   let open Result.Syntax in
   Eio_main.run @@ fun env ->
+  let dir = Eio.Stdenv.cwd env in
+  let* () =
+    if clean then check_clean_output ~fs:(Eio.Stdenv.fs env) ~dir ~output
+    else Ok ()
+  in
   let* () =
     if clean && not assume_yes then confirm_clean env output else Ok ()
   in
-  let dir = Eio.Stdenv.cwd env in
   let output = Target.site ~fs:(Eio.Stdenv.fs env) ~dir ~output in
   let proc_mgr = Eio.Stdenv.process_mgr env in
   let config_file = Source.config ~dir in

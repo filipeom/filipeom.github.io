@@ -44,3 +44,56 @@ A missing or invalid config stops the build before anything is generated:
   blogger: [ERROR] _config.yaml: no such file
   $ test -e _build || echo 'no output generated'
   no output generated
+
+--clean refuses to delete the source directory, an ancestor of it, or any
+directory containing a _config.yaml:
+
+  $ cp -RL ../fixture clean-test && chmod -R u+w clean-test && cd clean-test
+  $ echo sentinel > keep.txt
+  $ blogger run --clean -y --output . 2> log; echo "exit=$?"
+  exit=1
+  $ grep -E '\[(WARNING|ERROR)\]' log
+  blogger: [ERROR] refusing to clean ".": it contains a _config.yaml
+  $ test -f keep.txt && echo 'keep.txt survived'
+  keep.txt survived
+
+  $ echo sentinel > ../clean-sentinel.txt
+  $ blogger run --clean -y --output .. 2> log; echo "exit=$?"
+  exit=1
+  $ grep -E '\[(WARNING|ERROR)\]' log
+  blogger: [ERROR] refusing to clean "..": it is the source directory or contains it
+  $ test -f ../clean-sentinel.txt && echo 'clean-sentinel.txt survived'
+  clean-sentinel.txt survived
+
+  $ mkdir elsewhere && echo sentinel > elsewhere/keep.txt
+  $ printf 'x\n' > elsewhere/_config.yaml
+  $ blogger run --clean -y --output elsewhere 2> log; echo "exit=$?"
+  exit=1
+  $ grep -E '\[(WARNING|ERROR)\]' log
+  blogger: [ERROR] refusing to clean "elsewhere": it contains a _config.yaml
+  $ test -f elsewhere/keep.txt && echo 'elsewhere/keep.txt survived'
+  elsewhere/keep.txt survived
+
+A relative --output that escapes the source directory is refused with a
+clear message (use an absolute path to write elsewhere), while an absolute
+sibling path is not refused (the build still fails on the fixture's own
+errors, but the output directory is created):
+
+  $ blogger run --clean -y --output ../sibling-out 2> log; echo "exit=$?"
+  exit=1
+  $ grep -E '\[(WARNING|ERROR)\]' log
+  blogger: [ERROR] refusing to clean "../sibling-out": relative --output must stay within the source directory (use an absolute path to write elsewhere)
+
+  $ blogger run --clean -y --output "$PWD/../sibling-out" 2> log; echo "exit=$?"
+  exit=1
+  $ grep -q refusing log || echo 'not refused'
+  not refused
+  $ test -d ../sibling-out && echo 'sibling-out created'
+  sibling-out created
+
+An empty --output is rejected at parse time, before anything runs:
+
+  $ blogger run --output '' 2> log; echo "exit=$?"
+  exit=124
+  $ grep 'must not be empty' log
+  blogger: option --output: --output directory must not be empty

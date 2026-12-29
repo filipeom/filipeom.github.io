@@ -56,16 +56,16 @@ intentional output changes.
       `README.md` in collections (relevant for the notes submodule).
 - [x] `--output ""` crashes with an uncaught exception (exit 125) from
       `Fpath.v ""`. Reject it with a clear error.
+- [x] `--clean` can delete the whole project. `build` removes everything in
+      the output directory without checking what it is, so
+      `--clean -y --output .` (or an absolute path such as `--output ~`)
+      wipes the sources and `.git`. Refuse to clean the source directory, any
+      directory above it, and anything containing `_config.yaml`.
 
 ## Known bugs
 
 Most serious first.
 
-- [ ] `--clean` can delete the whole project. `build` removes everything in
-      the output directory without checking what it is, so
-      `--clean -y --output .` (or an absolute path such as `--output ~`)
-      wipes the sources and `.git`. Refuse to clean the source directory, any
-      directory above it, and anything containing `_config.yaml`.
 - [ ] Code containing `{{` or `{%` breaks the page. `render_body` runs Jingoo
       on the HTML Cmarkit produced, so inline code (`` `{{ x }}` ``), fenced
       blocks (Rust `println!("{{}}")`) and pygmentize output are parsed as
