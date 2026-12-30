@@ -24,6 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ssh-key: ${{ secrets.DEPLOY_KEY }} # This key is used for the main repo and submodules
           submodules: true
 
       - name: Setup Pages
